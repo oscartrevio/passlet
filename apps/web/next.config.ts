@@ -10,6 +10,12 @@ const previewOrigins = (process.env.PREVIEW_ORIGIN ?? "")
 const nextConfig: NextConfig = {
 	typedRoutes: true,
 	reactCompiler: true,
+	// /mcp is force-dynamic and reads SKILL.md + docs/*.md at runtime via
+	// readRepoFile (which uses turbopackIgnore), so explicitly trace only those
+	// markdown files into the /mcp serverless bundle.
+	outputFileTracingIncludes: {
+		"/mcp": ["../../SKILL.md", "../../docs/**"],
+	},
 	// Next blocks cross-origin dev resources (assets, HMR) from unknown hosts.
 	allowedDevOrigins: [
 		"web.localhost",
