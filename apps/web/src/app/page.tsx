@@ -178,7 +178,7 @@ export default async function Home() {
 					</div>
 				</div>
 
-				<footer className="mt-auto flex items-center justify-between pb-[env(safe-area-inset-bottom)] font-medium">
+				<footer className="mt-auto flex flex-wrap items-center justify-between gap-2 pb-[env(safe-area-inset-bottom)] font-medium">
 					<span className="text-(--gray-a11) text-xs">
 						Created by{" "}
 						<Link
@@ -190,14 +190,28 @@ export default async function Home() {
 							Oscar Treviño
 						</Link>
 					</span>
-					<Link
-						className="text-(--gray-a11) text-xs transition-colors hover:text-(--gray-a12)"
-						href="https://github.com/oscartrevio/passlet"
-						rel="noopener noreferrer"
-						target="_blank"
-					>
-						v{version} • GitHub
-					</Link>
+					<div className="flex items-center gap-3 text-(--gray-a11) text-xs">
+						<a
+							className="transition-colors hover:text-(--gray-a12)"
+							href="/llms.txt"
+						>
+							llms.txt
+						</a>
+						<a
+							className="transition-colors hover:text-(--gray-a12)"
+							href="/skill.md"
+						>
+							skill.md
+						</a>
+						<Link
+							className="transition-colors hover:text-(--gray-a12)"
+							href="https://github.com/oscartrevio/passlet"
+							rel="noopener noreferrer"
+							target="_blank"
+						>
+							v{version} • GitHub
+						</Link>
+					</div>
 				</footer>
 			</div>
 		</main>

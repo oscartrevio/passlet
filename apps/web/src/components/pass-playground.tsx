@@ -227,6 +227,8 @@ export function PassPlayground({
 	const [provider, setProvider] = useState<WalletProvider>("apple");
 	const [status, setStatus] = useState<CreateStatus>({ kind: "idle" });
 	const [wiggleName, setWiggleName] = useState(false);
+	const [copiedCode, setCopiedCode] = useState(false);
+	const copyTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const creating = status.kind === "creating";
 	const created = status.kind === "created";
 	const labelResetRef = useRef<number>(undefined);
@@ -257,6 +259,57 @@ export function PassPlayground({
 				},
 			})
 			.catch(() => undefined);
+	};
+
+	const handleCopyCode = () => {
+		const member = name.trim() || "Jane Doe";
+		const snippet = `import { field, Wallet } from "passlet";
+
+const wallet = new Wallet({
+  ${provider === "apple" ? "apple: appleCredentials" : "google: googleCredentials"},
+});
+
+const card = wallet.loyalty({
+  id: "passlet-${activeColor.value}-${pattern}",
+  name: "Passlet",
+  color: "${activeColor.color}",
+  ${
+		provider === "apple"
+			? `apple: {
+    icon: iconBytes,
+    logoText: "Passlet",
+    foregroundColor: "${activeColor.text}",
+    labelColor: "${activeColor.text}",
+  },`
+			: `google: {
+    logo: "https://example.com/logo.png",
+    issuerName: "Passlet",
+  },`
+	}
+  fields: [
+    field.header("memberId", "ID"),
+    field.secondary("member", "Member"),
+    field.secondary("since", "Since"),
+  ],
+});
+
+const pass = await card.create({
+  serialNumber: "member-${memberNo}",
+  values: {
+    memberId: "${memberNo}",
+    member: ${JSON.stringify(member)},
+    since: "${TODAY}",
+  },
+  barcode: { format: "QR", value: "member-${memberNo}" },
+});`;
+		clearTimeout(copyTimerRef.current);
+		navigator.clipboard.writeText(snippet).then(
+			() => {
+				setCopiedCode(true);
+				copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
+			},
+			() => undefined
+		);
 	};
 
 	const handleColorChange = (value: ColorValue) => {
@@ -597,6 +650,14 @@ export function PassPlayground({
 					</span>
 					<span aria-live="polite">{createButtonLabel(status)}</span>
 				</Button>
+
+				<button
+					className="cursor-pointer text-center font-medium text-(--gray-a11) text-xs transition-colors hover:text-(--gray-a12)"
+					onClick={handleCopyCode}
+					type="button"
+				>
+					{copiedCode ? "TypeScript snippet copied" : "Copy TypeScript"}
+				</button>
 			</div>
 		</form>
 	);
