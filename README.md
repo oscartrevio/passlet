@@ -17,7 +17,7 @@
 <p>
   <a href="https://passlet.oscartrev.io"><b>Playground</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/oscartrevio/passlet/wiki/Getting-Started">Docs</a>
+  <a href="docs/getting-started.md">Docs</a>
   &nbsp;·&nbsp;
   <a href="examples/README.md">Examples</a>
   &nbsp;·&nbsp;
@@ -55,7 +55,7 @@ const pass = await rewards.create({ serialNumber: "member-123", values: { points
 // pass.apple → .pkpass bytes · pass.google → JWT for googleSaveUrl()
 ```
 
-Runs on the server, Node.js 20.19+ or 22.12+, with no dependencies. Leave out either wallet to use just one. Getting credentials: [Credentials](https://github.com/oscartrevio/passlet/wiki/Credentials).
+Runs on the server, Node.js 20.19+ or 22.12+, with no dependencies. Leave out either wallet to use just one. Getting credentials: [Credentials](docs/credentials.md).
 
 ## Pass types
 
@@ -78,22 +78,24 @@ Runs on the server, Node.js 20.19+ or 22.12+, with no dependencies. Leave out ei
 - Lock-screen relevance by date and location, and NFC (Apple NFC passes, Google Smart Tap)
 - Updates after issue, with a notification on the holder's phone when a value changes
 - Several passes in one download, like a family's tickets or every leg of a trip
+- Apple iOS 27+ Poster Generic Passes (`apple.poster: true`) and Featured Actions
+- Built-in CLI (`npx passlet inspect`, `doctor`, `validate`, `errors`) plus `passlet/inspect` and `passlet/testing` for verification without a phone
 
 ## Documentation
 
-- [Getting started](https://github.com/oscartrevio/passlet/wiki/Getting-Started): first pass for both wallets
-- [Credentials](https://github.com/oscartrevio/passlet/wiki/Credentials): Apple certificates and Google service accounts
-- [Pass types](https://github.com/oscartrevio/passlet/wiki/Pass-Types): what each type supports on each wallet
-- [Fields and layout](https://github.com/oscartrevio/passlet/wiki/Fields-and-Layout): slots, formatting, change messages
-- [Images, barcodes and localization](https://github.com/oscartrevio/passlet/wiki/Images-Barcodes-and-Localization)
-- [Serving passes](https://github.com/oscartrevio/passlet/wiki/Serving-Passes): headers, save links, caching
-- [Several passes at once](https://github.com/oscartrevio/passlet/wiki/Multiple-Passes): bundles and grouping
-- [Updating passes](https://github.com/oscartrevio/passlet/wiki/Updating-Passes): `load`, the web service, notifications
-- [Deploying](https://github.com/oscartrevio/passlet/wiki/Deploying) and [External signers](https://github.com/oscartrevio/passlet/wiki/External-Signers)
-- [Errors](https://github.com/oscartrevio/passlet/wiki/Errors) and [FAQ](https://github.com/oscartrevio/passlet/wiki/FAQ)
+- [Getting started](docs/getting-started.md): first pass for both wallets
+- [Credentials](docs/credentials.md): Apple certificates and Google service accounts
+- [Pass types](docs/pass-types.md): what each type supports on each wallet, including Poster Generic Passes
+- [Fields and layout](docs/fields-and-layout.md): slots, formatting, change messages
+- [Images, barcodes and localization](docs/images-barcodes-and-localization.md)
+- [Serving passes](docs/serving-passes.md): headers, save links, caching
+- [Several passes at once](docs/multiple-passes.md): bundles and grouping
+- [Updating passes](docs/updating-passes.md): `load`, the web service, notifications, messages
+- [Deploying and external signers](docs/deploying.md): KMS/HSM signers, production checklist, CLI & testing helpers
+- [Errors](docs/errors.md): auto-generated catalog of every `WalletError` code
 - [Examples](examples/README.md): Express, Hono and Next.js servers
 - Upgrading: [to v4](https://github.com/oscartrevio/passlet/releases/tag/passlet%404.0.0) · [to v3](https://github.com/oscartrevio/passlet/releases/tag/passlet%403.0.0)
-- For agents: [llms.txt](https://passlet.oscartrev.io/llms.txt) and the [skill](https://passlet.oscartrev.io/skill.md)
+- For AI agents: [llms.txt](https://passlet.oscartrev.io/llms.txt) · [llms-full.txt](https://passlet.oscartrev.io/llms-full.txt) · [skill.md](https://passlet.oscartrev.io/skill.md) · MCP endpoint at `https://passlet.oscartrev.io/mcp` (`npx skills add oscartrevio/passlet`)
 
 ## Contributing
 

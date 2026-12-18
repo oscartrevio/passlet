@@ -1,6 +1,6 @@
 ---
 name: passlet
-description: Generate Apple Wallet and Google Wallet passes with the passlet library. Use when issuing loyalty cards, event tickets, boarding passes, coupons, gift cards, or generic passes.
+description: Generate, update, bundle, and inspect Apple Wallet and Google Wallet passes with the passlet library. Use when issuing loyalty cards, event tickets, boarding passes, coupons, gift cards, generic passes, or Apple poster generic passes.
 license: MIT
 metadata:
   author: oscartrevio
@@ -8,9 +8,12 @@ metadata:
 
 ## Setup
 
-Install `passlet` (ES module; Node.js 20.19+ or 22.12+, where `require("passlet")` also works) and follow the [Credentials guide](https://github.com/oscartrevio/passlet/wiki/Credentials). Generate passes on the server; never expose private keys in client code. Reuse a configured `Wallet` and its templates across requests.
+Install `passlet` (ES module; Node.js 20.19+ or 22.12+, where `require("passlet")` also works) and follow the [Credentials guide](https://passlet.oscartrev.io/docs/credentials.md). Generate passes on the server; never expose private keys in client code. Reuse one `Wallet` and its templates per process.
 
-Configure `apple`, `google`, or both. Apple needs a Pass Type ID certificate, its unencrypted PEM private key (or an external signer), the WWDR PEM certificate, and matching pass/team identifiers. Google needs an issuer ID and the `client_email` / `private_key` from a service-account JSON key. Grant that email Developer access in the Wallet issuer account.
+Configure `apple`, `google`, or both:
+
+- **Apple:** Pass Type ID certificate (`signerCert`), unencrypted RSA PEM private key (`signerKey`, or external `signer`), matching WWDR PEM certificate (`wwdr`), `passTypeIdentifier`, and `teamId`. `new Wallet()` validates the cert chain, key match, and certificate `UID`/`OU` against `passTypeIdentifier`/`teamId`.
+- **Google:** `issuerId`, `clientEmail`, and `privateKey` from a service-account JSON key. Grant `clientEmail` **Developer** access in the Google Pay & Wallet Console.
 
 ## Define and issue
 
@@ -44,38 +47,67 @@ const { apple, google } = await pass.create({
 });
 ```
 
-- Keep the template `id` stable and each recipient/ticket's `serialNumber` unique.
-- Field builders are `header`, `primary`, `secondary`, `auxiliary`, and `back`. Their third argument is a default value or formatting options.
-- `values` override defaults; an omitted key keeps its default, and `null` hides the field.
-- Use `color` for the shared six-digit hex background. Apple-specific colors and images belong under `apple`; Google images belong under `google`.
-- Apple accepts image bytes or URLs and requires `apple.icon`. Google accepts hosted URLs, not image uploads; loyalty and transit passes require `google.logo`.
-- Barcode formats are case-sensitive: `QR`, `PDF417`, `Aztec`, `Code128`, `Code39`, `Codabar`, `EAN13`, `ITF`. Use the exported types rather than inventing fallbacks.
-- Air flights need carrier, flight number, airports, departure time, and for Google a passenger name: `values.passengerName`, or the value of a `passengerName` field. Boarding passes need `transitType` for Apple; ground transport opts into `google.transit`.
-- Dates take W3C timestamps with a time zone, `Z` or an offset, to the minute or second (`"2026-12-09T13:00-07:00"`); event and flight times may leave out the zone.
-- Google `appLinkData` takes `android: { packageName }`, `web: { uri, description }` and a `displayText` of at most 30 characters; Google no longer opens iOS apps from passes.
+### Template & content rules
 
-## Deliver and maintain
+- Keep template `id` stable and each recipient's `serialNumber` unique. With Google configured, both may contain only `A-Z a-z 0-9 . _ -` (prefer `crypto.randomUUID()` for serials).
+- Field builders: `header`, `primary`, `secondary`, `auxiliary`, `back`, plus `footer` and `additionalInfo` for Apple poster passes. Their third argument is a default value or a `FieldDef` options object.
+- `values` override defaults; an omitted key keeps its default; `null` hides the field (and clears it on Google updates).
+- `color` is the shared six-digit hex background (`#rrggbb`). Apple-only colors and images go under `apple`; Google images go under `google`.
+- Apple accepts image bytes (`Uint8Array`) or `http(s)` URLs and requires `apple.icon`. Google accepts public URLs only (never bytes); loyalty and transit passes require `google.logo`.
+- Apple iOS 27+ Poster Generic Pass: set `apple.poster: true` (emits `posterGeneric` alongside the legacy style dictionary for backward compatibility), `apple.artwork` (unblurred 358×448 @1x), optional `apple.primaryLogo`, `apple.featuredActions` (e.g. `membershipBenefits`, `place`, `viewSchedule`), and `field.footer()` / `field.additionalInfo()`.
+- Barcode formats are case-sensitive: `QR` (default), `PDF417`, `Aztec`, `Code128`, `Code39`, `Codabar`, `EAN13`, `ITF`.
+- Air flights require `carrier`, `flightNumber`, `origin`, `destination`, `departure`, and for Google a passenger name (`values.passengerName` or a `passengerName` field). Boarding passes require `transitType` for Apple; ground transport opts into `google.transit`.
+- Dates take W3C timestamps with a time zone (`"2026-12-09T13:00-07:00"` or `"2026-12-09T20:00:00Z"`); event and flight times may omit the zone.
+- Google `appLinkData` takes `android: { packageName }`, `web: { uri, description }`, and `displayText` (at most 30 chars); Google no longer supports iOS app links.
 
-`apple` is a `Uint8Array`; serve the bytes with `APPLE_PASS_CONTENT_TYPE` and a `.pkpass` filename. `google` is a JWT; use `googleSaveUrl(google)` for a redirect or save button. Unconfigured providers return `null`, so check outputs before using them.
+## Serve & bundle
 
-Use HTTPS and `Cache-Control: no-store, private`. Authenticate recipients before issuing their passes; signed files and save URLs contain recipient data. Any named image that fails to load rejects `create()`; there are no warnings.
+- **Apple:** `apple` is a `Uint8Array<ArrayBuffer>`. Serve verbatim with `APPLE_PASS_CONTENT_TYPE`, a `.pkpass` filename, `Content-Length`, and `Cache-Control: no-store, private`.
+- **Google:** `google` is a JWT string. Redirect `302` to `googleSaveUrl(google)` (with `Cache-Control: no-store, private`) or pass it to an "Add to Google Wallet" button.
+- Unconfigured providers return `null`; check outputs before using them. Any image URL that fails to load rejects `create()`.
+- **Bundles:** `wallet.createBundle([{ template, content }, ...])` issues 1 to 10 passes with distinct serial numbers (`PASS_BUNDLE_INVALID` otherwise). `apple` is always a `.pkpasses` bundle (`APPLE_PASSES_CONTENT_TYPE`); `google` is one JWT covering all passes. Set `content.group` to group related passes.
 
-To issue several passes in one download (family tickets, multi-leg trips), call `wallet.createBundle([{ template, content }, ...])` with 1 to 10 items and unique serial numbers. `apple` is always a `.pkpasses` bundle; serve it with `APPLE_PASSES_CONTENT_TYPE` and a `.pkpasses` filename. `google` is one JWT covering every pass. Set `content.group` to group related passes. Bundle limit violations throw `PASS_BUNDLE_INVALID`.
+## Update, publish, message, and expire
 
-Google `create()` creates a missing shared class but does not overwrite an existing class. After changing the template, call `await pass.publish()` from setup or deployment code, not on each download. Publication patches the class: it writes or clears only the options passlet owns, so fields set elsewhere (a flight's gate or terminal, an event's doors-open time) survive. It affects all passes sharing that class and requires Google credentials.
+### Shared update flow
 
-To send a Google pass holder a message, call `await pass.sendMessage(serialNumber, { header, body, messageType: "TEXT_AND_NOTIFY" })`; Google pushes a notification only for messages sent this way, at most 3 per pass per day (use `"TEXT"` beyond that). A later `wallet.update()` rewrites the pass's messages from `content.google.messages`, so store sent messages there too. Apple has no equivalent.
+Keep pass state in your database and pass `load(serialNumber)` to `new Wallet()`, returning `{ template, content, updatedAt }` or `null` (build `content` with the same helper used for `create()`). Bump `updatedAt`, save first, then call:
 
-To update issued passes, keep content in your database and give `new Wallet()` a `load(serialNumber)` that returns `{ template, content: { values, ... }, updatedAt }` or `null`; build `content` with the same function you use for `create()`. A template returned by `load` or passed to `createBundle()` may come from another `Wallet`; it is checked against this one's credentials before use. Bump `updatedAt` on every change, save first, then call `await wallet.update(serialNumber, { notify: true })`. Google objects are patched (created if missing); `notify` only alerts for Google's allowlisted fields (loyalty `points`, event `seat`/`row`/`section`/`gate`, flight `seat`), at most 3 per pass per day, and does nothing on generic passes, whose holders Google notifies only through `sendMessage`. For Apple, set `apple.webService: { url, secret, registrations }` (one secret of 32+ chars from `openssl rand -base64 32`, kept in your secret manager and never changed, since every issued pass's token derives from it; `push: { cert, key }` is required with an external signer; `onError` sees errors behind the handler's bare 500s). Implement `registrations` (`add`, `devices`, `remove`, `serialNumbers`, and optionally `updatablePasses(deviceLibraryIdentifier, passesUpdatedSince)` returning `{ serialNumber, updatedAt }[]` so device polls skip a `load` per pass) on a real database, never an in-memory map on serverless. Mount `wallet.handler` at `url` (Next.js: `app/api/.../[...path]/route.ts` exporting `GET`/`POST`/`DELETE` with `runtime = "nodejs"`; Express: `app.use(prefix, toNodeListener(wallet.handler))` before body parsers). Apple alerts only for fields with a `changeMessage` containing `%@`. With Google configured, serial numbers and template `id`s may contain only `A-Z a-z 0-9 . _ -`; prefer `crypto.randomUUID()` for serials. `pass.expire(serialNumber)` acts on Google only (Google's API cannot delete passes) and throws `GOOGLE_NOT_CONFIGURED` without Google credentials; void an Apple pass by returning `apple: { voided: true }` from `load` and calling `wallet.update()`.
+```ts
+await wallet.update(serialNumber, { notify: true });
+```
 
-Create one `Wallet` per process and reuse it, so `update()` reuses one APNs connection as Apple asks; that connection never keeps the process alive.
+### Apple web service & APNs
+
+- Configure `apple.webService: { url, secret, registrations, onError?, push? }`. Generate `secret` once (`openssl rand -base64 32`) and never rotate it — issued pass tokens derive from it. `push: { cert, key }` is required when signing with an external `signer`.
+- Implement `registrations` (`add`, `remove`, `devices`, `serialNumbers`, and optionally `updatablePasses(deviceLibraryIdentifier, passesUpdatedSince)`) on a real database, never an in-memory map on serverless.
+- Mount `wallet.handler` at `url`:
+  - Next.js: `app/api/wallet/[...path]/route.ts` exporting `GET`, `POST`, `DELETE` with `export const runtime = "nodejs"`.
+  - Express: `app.use("/api/wallet", toNodeListener(wallet.handler))` **before** body parsers.
+  - Hono: `app.all("/api/wallet/*", (c) => wallet.handler(c.req.raw))`.
+- Apple shows a lock-screen notification only for fields whose `changeMessage` contains `%@`.
+- Void an Apple pass by returning `apple: { voided: true }` from `load` and calling `wallet.update(serialNumber)`.
+
+### Google publish, messages, and expiration
+
+- **Class changes:** `create()` creates a missing class but never overwrites an existing one. Call `await pass.publish()` from setup/deploy code after changing shared template config; it patches only passlet-owned fields so out-of-band edits (like a flight gate) survive.
+- **Notifications:** `wallet.update(serial, { notify: true })` alerts only for Google's allowlisted fields (loyalty `points`, event `seat`/`row`/`section`/`gate`, flight `seat`), max 3/day/pass, and does nothing on generic passes.
+- **Messages:** `await pass.sendMessage(serialNumber, { header, body, messageType: "TEXT_AND_NOTIFY" })` sends a Google push notification (max 3/day/pass; use `"TEXT"` beyond that). Store sent messages in `content.google.messages` too so later `wallet.update()` calls preserve them.
+- **Expire:** `await pass.expire(serialNumber)` moves a Google object to `EXPIRED` (Google cannot delete passes) and throws `GOOGLE_NOT_CONFIGURED` without Google credentials.
+
+## Verify locally (without a phone)
+
+- **CLI:**
+  - `npx passlet doctor --json` — verifies Apple cert chain, UID/OU match, expiry, Google RSA key, and `GOOGLE_LOGO_URL`.
+  - `npx passlet inspect ./pass.pkpass --json` — checks ZIP integrity, `pass.json`, `manifest.json` SHA-1s, PKCS#7 signature & chain, and silent iOS rejection rules. Also accepts a Google JWT or save URL.
+  - `npx passlet validate ./template.json --content ./content.json --json` — validates inputs against passlet's exact schema with no credentials.
+  - `npx passlet errors [CODE] --json` — queries the structured error catalog.
+- **Programmatic:** import `inspectPkpass`, `inspectGoogleJwt`, `validateTemplateInput` from `passlet/inspect`, and `createTestAppleCredentials`, `createTestGoogleCredentials`, `createMemoryRegistrations`, `TEST_PNG` from `passlet/testing`.
 
 ## Failures
 
-Catch `WalletError` around template construction and asynchronous operations. Its contract is `code`, `status`, `message`, `why`, and `fix`. Branch on `code`, never message text. `status` is the upstream HTTP rejection status or the catalog default; do not blindly forward provider credentials errors to clients.
+Catch `WalletError` around `new Wallet()`, template factories, and async calls. Contract: `code`, `status`, `message`, `why`, `fix`, plus `issues` (schema errors), `retryAfter` (Google HTTP delays in seconds), and `results` (`{ apple, google }` `PromiseSettledResult` when both wallets are configured — including `APPLE_REGISTRATIONS_FAILED`).
 
-Schema failures include `issues` with every failing field path and a reason. Google HTTP failures may include `retryAfter` in seconds. Nothing retries on its own except two cases: a Google request rejected for a cached access token is retried once with a fresh token, and APNs pushes cut off by a dropped connection are retried once on a new one. Keep the underlying `cause`, keys, pass files, and JWTs out of public logs and responses.
+Branch on `code`, never message text. Only two automatic retries exist: refreshing an expired/rejected cached Google access token once, and retrying APNs pushes dropped by a closed connection once. Keep `cause`, private keys, `.pkpass` bytes, and JWTs out of public logs and responses.
 
-With both `apple` and `google` configured, `create()`, `createBundle()`, and `update()` run both to completion, then throw the first failure (Apple's, then Google's). When that is a `WalletError`, its `results.apple` and `results.google` are each `{ status: "fulfilled", value }` or `{ status: "rejected", reason }`, so you know whether the other wallet already applied its change. A failure of your `registrations` storage during `update()` is a `WalletError` too (`APPLE_REGISTRATIONS_FAILED`, with your error as `cause`), so it carries `results` as well. With one wallet configured, `results` is `undefined`.
-
-Use the [error catalog](https://github.com/oscartrevio/passlet/wiki/Errors) and [runnable server examples](https://github.com/oscartrevio/passlet/tree/main/examples) rather than maintaining a second credential or HTTP integration recipe.
+Full guides and auto-generated error catalog: [passlet.oscartrev.io/llms-full.txt](https://passlet.oscartrev.io/llms-full.txt) · [docs/errors.md](https://passlet.oscartrev.io/docs/errors.md) · [examples](https://github.com/oscartrevio/passlet/tree/main/examples).
