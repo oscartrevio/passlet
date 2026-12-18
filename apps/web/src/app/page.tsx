@@ -193,6 +193,12 @@ export default async function Home() {
 					<div className="flex items-center gap-3 text-(--gray-a11) text-xs">
 						<a
 							className="transition-colors hover:text-(--gray-a12)"
+							href="/docs/getting-started.md"
+						>
+							docs
+						</a>
+						<a
+							className="transition-colors hover:text-(--gray-a12)"
 							href="/llms.txt"
 						>
 							llms.txt
@@ -202,6 +208,12 @@ export default async function Home() {
 							href="/skill.md"
 						>
 							skill.md
+						</a>
+						<a
+							className="transition-colors hover:text-(--gray-a12)"
+							href="/mcp"
+						>
+							mcp
 						</a>
 						<Link
 							className="transition-colors hover:text-(--gray-a12)"

@@ -4,7 +4,7 @@ import { Separator } from "@passlet/ui/components/separator";
 import { cn } from "@passlet/ui/lib/utils";
 import { Fragment, useRef, useState } from "react";
 
-type InstallOption = "npm" | "pnpm" | "yarn" | "bun" | "skill";
+type InstallOption = "npm" | "pnpm" | "yarn" | "bun" | "skill" | "cli";
 
 const COMMANDS: Record<InstallOption, string> = {
 	npm: "npm i passlet",
@@ -12,6 +12,7 @@ const COMMANDS: Record<InstallOption, string> = {
 	yarn: "yarn add passlet",
 	bun: "bun i passlet",
 	skill: "npx skills add oscartrevio/passlet",
+	cli: "npx passlet doctor",
 };
 
 type CopyState = "idle" | "copied" | "failed";
@@ -44,30 +45,30 @@ export function InstallCommand() {
 				className="flex items-center"
 				role="radiogroup"
 			>
-				{(["npm", "pnpm", "yarn", "bun", "skill"] as InstallOption[]).map(
-					(p) => (
-						<Fragment key={p}>
-							<label className="relative flex h-6 cursor-pointer touch-manipulation items-center rounded-md px-3 font-medium text-(--gray-a11) text-xs transition-colors duration-150 ease-out not-has-checked:hover:text-(--gray-a12) has-checked:bg-(--gray-a3) has-checked:text-(--gray-a12) has-focus-visible:outline-(--gray-a11) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
-								<input
-									checked={pm === p}
-									className="sr-only"
-									name="install-method"
-									onChange={() => setPm(p)}
-									type="radio"
-									value={p}
-								/>
-								{p}
-							</label>
-							{p === "bun" && (
-								<Separator
-									aria-hidden="true"
-									className="mx-1.5 my-1 rounded-full"
-									orientation="vertical"
-								/>
-							)}
-						</Fragment>
-					)
-				)}
+				{(
+					["npm", "pnpm", "yarn", "bun", "skill", "cli"] as InstallOption[]
+				).map((p) => (
+					<Fragment key={p}>
+						<label className="relative flex h-6 cursor-pointer touch-manipulation items-center rounded-md px-3 font-medium text-(--gray-a11) text-xs transition-colors duration-150 ease-out not-has-checked:hover:text-(--gray-a12) has-checked:bg-(--gray-a3) has-checked:text-(--gray-a12) has-focus-visible:outline-(--gray-a11) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
+							<input
+								checked={pm === p}
+								className="sr-only"
+								name="install-method"
+								onChange={() => setPm(p)}
+								type="radio"
+								value={p}
+							/>
+							{p}
+						</label>
+						{p === "bun" && (
+							<Separator
+								aria-hidden="true"
+								className="mx-1.5 my-1 rounded-full"
+								orientation="vertical"
+							/>
+						)}
+					</Fragment>
+				))}
 			</div>
 			<div className="hover:hover-border-shadow flex w-full items-center justify-between overflow-hidden rounded-xl border-shadow bg-white p-3 transition-shadow duration-200 ease-out">
 				<div className="flex items-center gap-1.5">

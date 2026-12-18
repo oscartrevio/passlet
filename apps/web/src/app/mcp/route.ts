@@ -3,9 +3,16 @@ import { WALLET_ERROR_CODES } from "passlet";
 import { inspectGoogleJwt, validateTemplateInput } from "passlet/inspect";
 import { DOC_GUIDES, findDocGuide, readRepoFile } from "@/lib/agent-docs";
 import { SITE_MANIFEST } from "@/lib/site";
+import { version as PASSLET_VERSION } from "../../../../../packages/passlet/package.json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const CORS_HEADERS = {
+	"Access-Control-Allow-Origin": "*",
+	"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+	"Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id",
+};
 
 interface JsonRpcRequest {
 	id?: string | number | null;
@@ -102,7 +109,7 @@ const TOOLS = [
 function rpcResult(id: string | number | null | undefined, result: unknown) {
 	return Response.json(
 		{ jsonrpc: "2.0", id: id ?? null, result },
-		{ headers: { "Cache-Control": "no-store" } }
+		{ headers: { "Cache-Control": "no-store", ...CORS_HEADERS } }
 	);
 }
 
@@ -113,8 +120,12 @@ function rpcError(
 ) {
 	return Response.json(
 		{ jsonrpc: "2.0", id: id ?? null, error: { code, message } },
-		{ status: 200, headers: { "Cache-Control": "no-store" } }
+		{ status: 200, headers: { "Cache-Control": "no-store", ...CORS_HEADERS } }
 	);
+}
+
+export function OPTIONS() {
+	return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
 async function handleToolCall(
@@ -218,12 +229,13 @@ export function GET() {
 	return Response.json(
 		{
 			name: "passlet-docs-mcp",
+			version: PASSLET_VERSION,
 			protocolVersion: PROTOCOL_VERSION,
 			transport: "streamable-http",
 			endpoint: `${SITE_MANIFEST.url}/mcp`,
 			tools: TOOLS.map((t) => t.name),
 		},
-		{ headers: { "Cache-Control": "public, max-age=300" } }
+		{ headers: { "Cache-Control": "public, max-age=300", ...CORS_HEADERS } }
 	);
 }
 
@@ -243,7 +255,7 @@ export async function POST(request: Request) {
 			return rpcResult(body.id, {
 				protocolVersion: PROTOCOL_VERSION,
 				capabilities: { tools: {} },
-				serverInfo: { name: "passlet", version: "4.0.0" },
+				serverInfo: { name: "passlet", version: PASSLET_VERSION },
 			});
 		case "notifications/initialized":
 		case "ping":
