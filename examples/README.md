@@ -2,13 +2,13 @@
 
 Three minimal servers that issue the **same** loyalty pass and serve it over HTTP:
 
-The examples install `passlet` from npm and target passlet v3.
+The examples install `passlet` from npm and target passlet v4.
 
 | Example                  | Stack                     | Endpoints                                                       |
 | ------------------------ | ------------------------- | --------------------------------------------------------------- |
-| [`nextjs/`](./nextjs)     | Next.js 15 App Router     | `GET /api/passes/:serial/apple` · `GET /api/passes/:serial/google` |
-| [`hono/`](./hono)         | Hono + `@hono/node-server` | `GET /passes/:serial/apple` · `GET /passes/:serial/google`        |
-| [`express/`](./express)   | Express 5                 | `GET /passes/:serial/apple` · `GET /passes/:serial/google`        |
+| [`nextjs/`](./nextjs)     | Next.js 16 App Router     | `GET /api/passes/:serial/apple` · `GET /api/passes/:serial/google` |
+| [`hono/`](./hono)         | Hono + `@hono/node-server` | `GET /passes/:serial/{apple,google}` · `GET /bundles/apple` · `POST /passes/:serial/update` · `/api/wallet/*` |
+| [`express/`](./express)   | Express 5                 | `GET /passes/:serial/apple` · `GET /passes/:serial/google` · `/api/wallet/*` (`toNodeListener`) |
 
 Each one does exactly two things:
 
@@ -156,8 +156,8 @@ return the URL as JSON and let the client render an official
   and transit passes need `google.logo` as a public URL; Google does not accept image
   uploads. Missing required images throw `APPLE_MISSING_ICON` or `GOOGLE_MISSING_LOGO`.
 - **Certificate mismatch.** `APPLE_PASS_TYPE_IDENTIFIER` and `APPLE_TEAM_ID` must match
-  the certificate exactly. A mismatch still produces a `.pkpass`, but iOS silently
-  refuses to add it — no error, just a dead file.
+  the certificate's `UID` and `OU` attributes. Passlet checks them eagerly in `new Wallet()`
+  and throws `APPLE_INVALID_SIGNER_CERT` instead of producing a `.pkpass` iOS silently rejects.
 - **Serve over HTTPS.** iOS will download a pass from `http://localhost` during
   development, but real devices and email links need TLS. To test on a phone, tunnel
   (`ngrok`, `cloudflared`) rather than using your LAN IP.

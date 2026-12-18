@@ -13,6 +13,7 @@ import {
 	type PassTemplate,
 	Wallet,
 } from "../../src/index";
+import { inspectGoogleJwt } from "../../src/inspect";
 import {
 	type FixtureName,
 	fixtures,
@@ -143,6 +144,8 @@ describe.skipIf(!process.env.GOOGLE_ISSUER_ID)(
 			expect(
 				googleSaveUrl(jwt).startsWith("https://pay.google.com/gp/v/save/")
 			).toBe(true);
+			const inspected = inspectGoogleJwt(jwt);
+			expect(inspected.ok).toBe(true);
 		});
 
 		it("createBundle writes two objects of different templates and signs one JWT naming both", async () => {

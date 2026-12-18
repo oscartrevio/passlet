@@ -1,6 +1,6 @@
 {
   "source": "https://walletobjects.googleapis.com/$discovery/rest?version=v1",
-  "revision": "20261016",
+  "revision": "20261218",
   "schemas": {
     "ActivationOptions": {
       "activationUrl": {

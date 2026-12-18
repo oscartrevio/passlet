@@ -17,16 +17,107 @@ const EXAMPLE_SKIP_DIRS: Record<string, true> = {
 	assets: true,
 };
 const EXAMPLE_SOURCE = /\.(ts|tsx)$|^\.env\.example$/;
+const H1_PREFIX = /^# /;
 const EXAMPLE_LANGS: Record<string, string> = {
 	".ts": "ts",
 	".tsx": "tsx",
 	".example": "sh",
 };
 
-export const AGENT_ROUTES = ["/llms.txt", "/llms-full.txt", "/skill.md"];
+export interface DocGuide {
+	description: string;
+	file: string;
+	slug: string;
+	title: string;
+}
+
+/** Ordered list of in-repo guides served under `/docs/<slug>.md` and included in `llms-full.txt`. */
+export const DOC_GUIDES: readonly DocGuide[] = [
+	{
+		slug: "getting-started",
+		file: "docs/getting-started.md",
+		title: "Getting Started",
+		description: "Install passlet and issue your first Apple and Google pass",
+	},
+	{
+		slug: "credentials",
+		file: "docs/credentials.md",
+		title: "Credentials",
+		description:
+			"Apple Pass Type ID certificates, WWDR, and Google service accounts",
+	},
+	{
+		slug: "pass-types",
+		file: "docs/pass-types.md",
+		title: "Pass Types",
+		description:
+			"Loyalty, event tickets, boarding passes, coupons, gift cards, generic, and Apple Poster Generic Passes",
+	},
+	{
+		slug: "fields-and-layout",
+		file: "docs/fields-and-layout.md",
+		title: "Fields and Layout",
+		description:
+			"Field slots, defaults, hiding values, date/number/currency formatting, change messages",
+	},
+	{
+		slug: "images-barcodes-and-localization",
+		file: "docs/images-barcodes-and-localization.md",
+		title: "Images, Barcodes, Relevance, NFC, and Localization",
+		description:
+			"Image slots, barcode formats, locations, beacons, NFC/Smart Tap, and BCP 47 locales",
+	},
+	{
+		slug: "serving-passes",
+		file: "docs/serving-passes.md",
+		title: "Serving Passes",
+		description:
+			"Required HTTP headers, save links, caching, and Next.js / Hono / Express checklists",
+	},
+	{
+		slug: "multiple-passes",
+		file: "docs/multiple-passes.md",
+		title: "Multiple Passes & Grouping",
+		description:
+			"createBundle(), .pkpasses archives, multi-pass Google JWTs, and content.group",
+	},
+	{
+		slug: "updating-passes",
+		file: "docs/updating-passes.md",
+		title: "Updating Passes",
+		description:
+			"load(), Apple web service (wallet.handler), APNs pushes, Google publish/sendMessage/expire",
+	},
+	{
+		slug: "deploying",
+		file: "docs/deploying.md",
+		title: "Deploying & External Signers",
+		description:
+			"Production checklist, KMS/HSM external signers, CLI inspector, and passlet/testing",
+	},
+	{
+		slug: "errors",
+		file: "docs/errors.md",
+		title: "Errors",
+		description:
+			"Auto-generated catalog of every WalletError code, HTTP status, cause, and fix",
+	},
+];
+
+export const AGENT_ROUTES = [
+	"/llms.txt",
+	"/llms-full.txt",
+	"/skill.md",
+	...DOC_GUIDES.map((g) => `/docs/${g.slug}.md`),
+];
 
 export function readRepoFile(file: string): Promise<string> {
 	return readFile(path.join(/*turbopackIgnore: true*/ REPO_ROOT, file), "utf8");
+}
+
+export function findDocGuide(slug: string): DocGuide | undefined {
+	const clean = slug.endsWith(".md") ? slug.slice(0, -3) : slug;
+	return DOC_GUIDES.find((g) => g.slug === clean);
 }
 
 // Inlined docs lose their position in the repo, so relative links are pinned
@@ -72,17 +163,18 @@ export async function llmsTxt(): Promise<string> {
 
 > ${SITE_MANIFEST.description}
 
-Passlet is a TypeScript library (\`npm install passlet\`) for Node.js servers. Define a pass template once with \`new Wallet()\` and \`wallet.loyalty()\` / \`eventTicket()\` / \`boardingPass()\` / \`coupon()\` / \`giftCard()\` / \`generic()\`, then call \`create()\` per recipient to get signed \`.pkpass\` bytes for Apple and a save JWT for Google.
+Passlet is a zero-dependency TypeScript library (\`npm install passlet\`) for Node.js 20.19+ / 22.12+ servers. Define a pass template once with \`new Wallet()\` and \`wallet.loyalty()\` / \`eventTicket()\` / \`boardingPass()\` / \`coupon()\` / \`giftCard()\` / \`generic()\`, then call \`create()\` per recipient to get signed \`.pkpass\` bytes for Apple and a save JWT for Google.
 
 - Run it on the server only; signing credentials must never reach the client.
 - Failures throw \`WalletError\`; branch on its \`code\`, never on message text.
+- Verify passes locally without a phone via \`npx passlet inspect\`, \`npx passlet doctor\`, \`passlet/inspect\`, and \`passlet/testing\`.
+- Read-only MCP endpoint (docs, error catalog, live template validator): \`${site}/mcp\`.
 
 ## Docs
 
-- [Full documentation](${site}/llms-full.txt): README, the examples guide, and every example's source in one markdown file
-- [README](${GITHUB_BLOB}README.md): what passlet is, install, and a quick start
-- [Wiki](${SITE_MANIFEST.github}/wiki): every guide (credentials, pass types, fields, serving, updates, multiple passes, deploying) and the error catalog
-- [Agent skill](${site}/skill.md): concise usage rules for coding agents; install it as a SKILL.md
+- [Full documentation](${site}/llms-full.txt): SKILL.md, README, every guide, auto-generated error catalog, and every example's source in one markdown file
+- [Agent skill](${site}/skill.md): concise usage rules for coding agents (\`npx skills add oscartrevio/passlet\`)
+${DOC_GUIDES.map((g) => `- [${g.title}](${site}/docs/${g.slug}.md): ${g.description}`).join("\n")}
 
 ## Examples
 
@@ -99,17 +191,30 @@ ${sources
 ## Optional
 
 - [Playground](${site}): design a pass in the browser and add it to Apple or Google Wallet
-- [Source code](${SITE_MANIFEST.github}): library, playground, and examples monorepo
+- [Source code](${SITE_MANIFEST.github}): library, playground, docs, and examples monorepo
 - [npm package](https://www.npmjs.com/package/passlet)
 `;
 }
 
 export async function llmsFullTxt(): Promise<string> {
-	const [readme, examplesGuide, sources] = await Promise.all([
+	const [skill, readme, examplesGuide, guides, sources] = await Promise.all([
+		readRepoFile("SKILL.md"),
 		readRepoFile("README.md"),
 		readRepoFile("examples/README.md"),
+		Promise.all(
+			DOC_GUIDES.map(async (g) => ({
+				guide: g,
+				body: await readRepoFile(g.file),
+			}))
+		),
 		listExampleSources(),
 	]);
+	const guideBlocks = guides.map(({ body }) =>
+		toStandaloneMarkdown(body, new URL("docs/", GITHUB_BLOB)).replace(
+			H1_PREFIX,
+			"## Guide: "
+		)
+	);
 	const sourceBlocks = await Promise.all(
 		sources.map(async (file) => {
 			const lang = EXAMPLE_LANGS[path.extname(file)] ?? "";
@@ -122,6 +227,16 @@ export async function llmsFullTxt(): Promise<string> {
 > ${SITE_MANIFEST.description}
 
 ${toStandaloneMarkdown(readme, new URL(GITHUB_BLOB))}
+
+---
+
+## Agent Skill (SKILL.md)
+
+${skill.trim()}
+
+---
+
+${guideBlocks.join("\n\n---\n\n")}
 
 ---
 

@@ -261,11 +261,19 @@ export interface FieldDef {
 	semantics?: SemanticTags;
 	/**
 	 * Where the field shows. Apple: `headerFields`, `primaryFields`,
-	 * `secondaryFields`, `auxiliaryFields` or `backFields`. Google: a generic
-	 * pass puts its primary field in `subheader` (label) and `header` (value);
-	 * everything else becomes a `textModulesData` row.
+	 * `secondaryFields`, `auxiliaryFields`, `backFields`, `footerFields`
+	 * (poster generic passes), or `additionalInfoFields` (poster passes).
+	 * Google: a generic pass puts its primary field in `subheader` (label)
+	 * and `header` (value); everything else becomes a `textModulesData` row.
 	 */
-	slot: "header" | "primary" | "secondary" | "auxiliary" | "back";
+	slot:
+		| "header"
+		| "primary"
+		| "secondary"
+		| "auxiliary"
+		| "back"
+		| "footer"
+		| "additionalInfo";
 	/** Apple only: the alignment of the label and value. */
 	textAlignment?: TextAlignment;
 	/** Apple: renders the value's time. Same `value` rule as `dateStyle`. */
@@ -309,7 +317,15 @@ function styledValueIssues(field: FieldDef): Issue[] {
 
 export const fieldDef: Check<FieldDef> = crossCheck(
 	object<FieldDef>({
-		slot: picklist(["header", "primary", "secondary", "auxiliary", "back"]),
+		slot: picklist([
+			"header",
+			"primary",
+			"secondary",
+			"auxiliary",
+			"back",
+			"footer",
+			"additionalInfo",
+		]),
 		key: string,
 		label: optional(string),
 		value: optional(string),

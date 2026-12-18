@@ -4,6 +4,7 @@ import {
 	type Check,
 	crossCheck,
 	integer,
+	nonEmpty,
 	number,
 	object,
 	optional,
@@ -123,6 +124,48 @@ export interface AppleNfc {
 	requiresAuthentication?: boolean;
 }
 
+/**
+ * A predefined Featured Action type shown as a quick-action card below a pass
+ * in Apple Wallet (iOS 27+), with `string & {}` allowing future Apple types.
+ * https://developer.apple.com/documentation/walletpasses/defining-the-metadata-of-your-wallet-pass#Add-Featured-Actions
+ */
+export type AppleFeaturedActionType =
+	| "viewSchedule"
+	| "watchTrailer"
+	| "listenToMusic"
+	| "call"
+	| "place"
+	| "addToBalance"
+	| "order"
+	| "shop"
+	| "membershipBenefits"
+	| "bookAppointment"
+	| "bookCar"
+	| "bookFlight"
+	| "bookStay"
+	| "viewOffersRewards"
+	| (string & {});
+
+/**
+ * A Featured Action card displayed when someone views the pass in Apple Wallet
+ * (iOS 27+, up to 2 on poster generic passes).
+ * https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass#Add-Featured-Actions
+ */
+export interface AppleFeaturedAction {
+	/** Unique identifier for the action within the pass. */
+	identifier: string;
+	/** Predefined Apple action type (e.g. `"membershipBenefits"`, `"place"`). */
+	type: AppleFeaturedActionType;
+	/** URL opened when the holder taps the action, when applicable. */
+	url?: string;
+}
+
+const featuredAction = object<AppleFeaturedAction>({
+	identifier: nonEmpty,
+	type: nonEmpty,
+	url: optionalUrl,
+});
+
 /** Apple-only options of every template. */
 export interface AppleOptions {
 	/**
@@ -131,16 +174,27 @@ export interface AppleOptions {
 	 */
 	appLaunchURL?: string;
 	/**
+	 * Unblurred full-bleed background artwork for poster passes (`artwork.png`,
+	 * 358×448 @1x) on poster event tickets and poster generic passes (iOS 27+).
+	 * https://developer.apple.com/documentation/walletpasses/creating-a-pass-with-pass-designer
+	 */
+	artwork?: ImageSet;
+	/**
 	 * App Store IDs of your apps: adds a link on the pass that opens the first
 	 * one compatible with the device, or the App Store.
 	 */
 	associatedStoreIdentifiers?: number[];
-	/** Image behind the front of an event ticket; Apple blurs it. */
+	/** Image behind the front of an event ticket (blurred on standard event tickets). */
 	background?: ImageSet;
 	/** Bluetooth LE beacons that make the pass relevant nearby. */
 	beacons?: Beacon[];
 	/** Shown in the Wallet list and read by accessibility. Defaults to the template `name`. */
 	description?: string;
+	/**
+	 * Featured Action cards shown below the pass in Wallet (iOS 27+).
+	 * https://developer.apple.com/documentation/walletpasses/defining-the-metadata-of-your-wallet-pass#Add-Featured-Actions
+	 */
+	featuredActions?: AppleFeaturedAction[];
 	/** Image near the barcode of a boarding pass. */
 	footer?: ImageSet;
 	/** Text color, as `#rrggbb`. */
@@ -157,8 +211,28 @@ export interface AppleOptions {
 	maxDistance?: number;
 	/** The NFC payload handed to contactless readers. */
 	nfc?: AppleNfc;
+	/**
+	 * Emits Apple's `posterGeneric` style dictionary (iOS and watchOS 27+)
+	 * alongside the pass's legacy style dictionary (`generic`, `storeCard`,
+	 * `coupon`, `eventTicket`) for backward compatibility on older devices.
+	 * Pair with `artwork` (or `background`) and optionally `primaryLogo`,
+	 * `featuredActions`, and `field.footer()` / `field.additionalInfo()`.
+	 * https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass
+	 */
+	poster?: boolean;
+	/**
+	 * Primary logo at the top left of modern passes (`primaryLogo.png`,
+	 * up to 126×30 @1x): poster event tickets (iOS 18+), airline boarding
+	 * passes (iOS 26+), coupons and poster generic passes (iOS 27+).
+	 */
+	primaryLogo?: ImageSet;
 	/** Moments or intervals when the pass is relevant. */
 	relevantDates?: RelevantDate[];
+	/**
+	 * Secondary logo at the bottom right of poster event tickets
+	 * (`secondaryLogo.png`, up to 135×12 @1x, iOS 18+).
+	 */
+	secondaryLogo?: ImageSet;
 	/**
 	 * The pass's semantics dictionary, merged over the tags passlet derives
 	 * from the template; entries given here win.
@@ -268,10 +342,15 @@ const storeIdentifiers = array(
 const appleShape: Shape<AppleOptions> = {
 	icon: optional(imageSet),
 	logo: optional(imageSet),
+	primaryLogo: optional(imageSet),
+	secondaryLogo: optional(imageSet),
 	strip: optional(imageSet),
 	background: optional(imageSet),
+	artwork: optional(imageSet),
 	thumbnail: optional(imageSet),
 	footer: optional(imageSet),
+	poster: optional(boolean),
+	featuredActions: optional(array(featuredAction)),
 	description: optional(string),
 	logoText: optional(string),
 	foregroundColor: optional(hexColor),

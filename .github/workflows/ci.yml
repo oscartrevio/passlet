@@ -36,6 +36,9 @@ jobs:
       - name: Type check
         run: pnpm check-types
 
+      - name: Check generated docs
+        run: pnpm -F passlet check-docs
+
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

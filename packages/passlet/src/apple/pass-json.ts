@@ -49,6 +49,7 @@ type PassKey =
 	| "eventLogoText"
 	| "eventTicket"
 	| "expirationDate"
+	| "featuredActions"
 	| "footerBackgroundColor"
 	| "foregroundColor"
 	| "formatVersion"
@@ -65,6 +66,7 @@ type PassKey =
 	| "organizationName"
 	| "parkingInformationURL"
 	| "passTypeIdentifier"
+	| "posterGeneric"
 	| "preferredStyleSchemes"
 	| "purchaseAdditionalBaggageURL"
 	| "purchaseLoungeAccessURL"
@@ -118,7 +120,12 @@ const TRANSIT_TYPE: Record<
 	generic: "PKTransitTypeGeneric",
 };
 
-const SLOT_KEY: Record<FieldDef["slot"], keyof AppleSlots> = {
+type StandardSlot = Exclude<FieldDef["slot"], "footer" | "additionalInfo">;
+
+const SLOT_KEY: Record<
+	StandardSlot,
+	keyof Omit<AppleSlots, "footerFields" | "additionalInfoFields">
+> = {
 	header: "headerFields",
 	primary: "primaryFields",
 	secondary: "secondaryFields",
@@ -144,14 +151,15 @@ interface AppleField {
 	value: string;
 }
 
-type AppleSlots = Record<
-	| "headerFields"
-	| "primaryFields"
-	| "secondaryFields"
-	| "auxiliaryFields"
-	| "backFields",
-	AppleField[]
->;
+interface AppleSlots {
+	additionalInfoFields?: AppleField[];
+	auxiliaryFields: AppleField[];
+	backFields: AppleField[];
+	footerFields?: AppleField[];
+	headerFields: AppleField[];
+	primaryFields: AppleField[];
+	secondaryFields: AppleField[];
+}
 
 function buildField(f: FieldDef, value: string): AppleField {
 	return {
@@ -194,15 +202,50 @@ function buildSlots(
 		auxiliaryFields: [],
 		backFields: [],
 	};
+	const footerFields: AppleField[] = [];
+	const additionalInfoFields: AppleField[] = [];
 
 	for (const f of fields) {
 		const value = fieldValue(f, values);
-		if (value !== undefined) {
-			slots[SLOT_KEY[f.slot]].push(buildField(f, value));
+		if (value === undefined) {
+			continue;
+		}
+		const built = buildField(f, value);
+		if (f.slot === "footer") {
+			footerFields.push(built);
+		} else if (f.slot === "additionalInfo") {
+			additionalInfoFields.push(built);
+		} else {
+			slots[SLOT_KEY[f.slot]].push(built);
 		}
 	}
 
+	if (footerFields.length > 0) {
+		slots.footerFields = footerFields;
+	}
+	if (additionalInfoFields.length > 0) {
+		slots.additionalInfoFields = additionalInfoFields;
+	}
+
 	return slots;
+}
+
+// Apple's posterGeneric style uses headerFields, primaryFields, footerFields,
+// backFields and additionalInfoFields (no secondary/auxiliary sections).
+// https://developer.apple.com/documentation/walletpasses/creating-a-poster-generic-pass
+function buildPosterGenericSlots(slots: AppleSlots): Record<string, unknown> {
+	const primaryFields = [
+		...slots.primaryFields,
+		...slots.secondaryFields,
+		...slots.auxiliaryFields,
+	];
+	return {
+		headerFields: slots.headerFields,
+		primaryFields,
+		backFields: slots.backFields,
+		footerFields: slots.footerFields,
+		additionalInfoFields: slots.additionalInfoFields,
+	};
 }
 
 type EventTicketConfig = Extract<ParsedTemplate, { type: "eventTicket" }>;
@@ -441,10 +484,15 @@ export function buildPassJson(
 		// Archive files, not pass.json keys.
 		icon,
 		logo,
+		primaryLogo,
+		secondaryLogo,
 		strip,
 		background,
+		artwork,
 		thumbnail,
 		footer,
+		// Style switch handled below.
+		poster,
 		// Hex in the template, rgb() in pass.json.
 		foregroundColor,
 		labelColor,
@@ -496,6 +544,9 @@ export function buildPassJson(
 			webServiceURL: update.url,
 			authenticationToken: update.authenticationToken,
 		}),
+		// When `apple.poster` is set, emit `posterGeneric` for iOS/watchOS 27+
+		// alongside the legacy style dictionary for backward compatibility.
+		...(poster && { posterGeneric: buildPosterGenericSlots(slots) }),
 		[PASS_TYPE_KEY[template.type]]: slots,
 	};
 }

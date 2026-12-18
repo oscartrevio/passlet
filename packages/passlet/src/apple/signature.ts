@@ -79,6 +79,51 @@ function parseCertificate(
 }
 
 /**
+ * Reads an attribute from `X509Certificate.subject`, which Node formats as one
+ * `SHORTNAME=value` per line. Apple puts the Pass Type ID in `UID` and the
+ * Team ID in `OU`.
+ */
+function subjectAttribute(
+	cert: X509Certificate,
+	name: "OU" | "UID"
+): string | undefined {
+	const prefix = `${name}=`;
+	for (const line of cert.subject.split("\n")) {
+		if (line.startsWith(prefix)) {
+			return line.slice(prefix.length);
+		}
+	}
+	return;
+}
+
+/**
+ * Apple Wallet silently refuses any `.pkpass` whose `passTypeIdentifier` or
+ * `teamIdentifier` differs from the signing certificate's `UID` / `OU`. Check
+ * them here when the certificate carries those attributes (real Apple Pass
+ * Type ID certificates always do; minimal test certificates may omit them).
+ * https://developer.apple.com/documentation/walletpasses/building-a-pass#Common-Problems
+ */
+function checkCertificateIdentifiers(
+	cert: X509Certificate,
+	credentials: AppleCredentials
+): void {
+	const certPassTypeId = subjectAttribute(cert, "UID");
+	if (certPassTypeId && certPassTypeId !== credentials.passTypeIdentifier) {
+		throw new WalletError(
+			"APPLE_INVALID_SIGNER_CERT",
+			`Invalid Apple signing certificate: passTypeIdentifier "${credentials.passTypeIdentifier}" does not match signerCert UID "${certPassTypeId}"`
+		);
+	}
+	const certTeamId = subjectAttribute(cert, "OU");
+	if (certTeamId && certTeamId !== credentials.teamId) {
+		throw new WalletError(
+			"APPLE_INVALID_SIGNER_CERT",
+			`Invalid Apple signing certificate: teamId "${credentials.teamId}" does not match signerCert OU "${certTeamId}"`
+		);
+	}
+}
+
+/**
  * Parse Apple credentials and check they belong together, so a mismatched
  * certificate, key, WWDR or signer digest fails at setup instead of in a pass
  * Wallet rejects. Wallet validates the signature against the signing
@@ -100,6 +145,7 @@ export function parseSigningIdentity(
 		credentials.signerCert,
 		"APPLE_INVALID_SIGNER_CERT"
 	);
+	checkCertificateIdentifiers(signerCert, credentials);
 	const wwdr = parseCertificate(credentials.wwdr, "APPLE_INVALID_WWDR");
 	if (!(signerCert.checkIssued(wwdr) && signerCert.verify(wwdr.publicKey))) {
 		throw new WalletError(

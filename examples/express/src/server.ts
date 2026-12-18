@@ -8,6 +8,7 @@ import {
 	APPLE_PASS_CONTENT_TYPE,
 	field,
 	googleSaveUrl,
+	toNodeListener,
 	Wallet,
 	WalletError,
 } from "passlet";
@@ -47,6 +48,9 @@ const rewardsCard = wallet.loyalty({
 });
 
 const app = express();
+
+// Mount Apple's web service before any body-parsing middleware.
+app.use("/api/wallet", toNodeListener(wallet.handler));
 
 // Unannotated handlers let Express type `params.serial` from the route path.
 app.get("/passes/:serial/apple", async (req, res) => {
