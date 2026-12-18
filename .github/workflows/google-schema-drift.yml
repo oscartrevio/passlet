@@ -1,0 +1,42 @@
+name: Google Schema Drift
+
+on:
+  schedule:
+    # Mondays at 14:00 UTC
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-google-schema:
+    name: Check Google Wallet discovery schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Refresh Google Wallet discovery document
+        run: pnpm -F passlet update-google-schema
+
+      - name: Run unit and integration tests against fresh schema
+        run: pnpm -F passlet test
+
+      - name: Report schema changes
+        run: |
+          if git diff --quiet packages/passlet/test/support/google-discovery.json; then
+            echo "Google Wallet discovery schema matches pinned fixture."
+          else
+            echo "::warning::Google Wallet discovery document updated upstream. Run 'pnpm -F passlet update-google-schema' to refresh."
+            git diff --stat packages/passlet/test/support/google-discovery.json
+          fi
