@@ -28,6 +28,8 @@ export {
 export type {
 	AppleBoardingPassOptions,
 	AppleEventTicketOptions,
+	AppleFeaturedAction,
+	AppleFeaturedActionType,
 	AppleNfc,
 	AppleOptions,
 	Beacon,

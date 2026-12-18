@@ -63,6 +63,19 @@ export const field = {
 	 * Apple → `backFields`. Google → `textModulesData`.
 	 */
 	back: slot("back"),
+	/**
+	 * Footer of a poster generic pass face (up to 2 fields, iOS 27+).
+	 *
+	 * Apple → `footerFields` (in `posterGeneric`). Google → `textModulesData`.
+	 */
+	footer: slot("footer"),
+	/**
+	 * Additional Info section below a poster pass (poster event tickets on
+	 * iOS 18+ and poster generic passes on iOS 27+).
+	 *
+	 * Apple → `additionalInfoFields`. Google → `textModulesData`.
+	 */
+	additionalInfo: slot("additionalInfo"),
 };
 
 /** Recipient values by field key, as `content.values` carries them. */

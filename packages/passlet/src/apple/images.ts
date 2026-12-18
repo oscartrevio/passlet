@@ -10,11 +10,15 @@ const IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
 // The image slots of Apple's pass, named as the archive files they become.
 // https://developer.apple.com/documentation/walletpasses/creating-the-source-for-a-pass
+// https://developer.apple.com/documentation/walletpasses/creating-a-pass-with-pass-designer
 const SLOTS = [
 	"icon",
 	"logo",
+	"primaryLogo",
+	"secondaryLogo",
 	"strip",
 	"background",
+	"artwork",
 	"thumbnail",
 	"footer",
 ] as const;

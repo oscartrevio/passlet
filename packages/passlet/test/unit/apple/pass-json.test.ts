@@ -788,4 +788,54 @@ describe("semantics and relevantDates", () => {
 			).semantics
 		).toMatchObject({ venueName: "Madison Square Garden" });
 	});
+
+	it("emits posterGeneric alongside the legacy style dictionary and featuredActions when apple.poster is true", () => {
+		const json = passJson({
+			type: "generic",
+			id: "museum",
+			name: "Museum",
+			apple: {
+				poster: true,
+				featuredActions: [
+					{
+						identifier: "benefits",
+						type: "membershipBenefits",
+						url: "https://example.com/benefits",
+					},
+				],
+			},
+			fields: [
+				{ slot: "header", key: "no", label: "No.", value: "102" },
+				{ slot: "primary", key: "name", label: "Name", value: "Ada" },
+				{ slot: "secondary", key: "since", label: "Since", value: "2026" },
+				{ slot: "footer", key: "tier", label: "Tier", value: "Family" },
+				{ slot: "additionalInfo", key: "hours", label: "Hours", value: "9-5" },
+				{ slot: "back", key: "terms", label: "Terms", value: "Rules" },
+			],
+		});
+		expect(json).not.toHaveProperty("poster");
+		expect(json.featuredActions).toEqual([
+			{
+				identifier: "benefits",
+				type: "membershipBenefits",
+				url: "https://example.com/benefits",
+			},
+		]);
+		expect(json.posterGeneric).toEqual({
+			headerFields: [expect.objectContaining({ key: "no", value: "102" })],
+			primaryFields: [
+				expect.objectContaining({ key: "name", value: "Ada" }),
+				expect.objectContaining({ key: "since", value: "2026" }),
+			],
+			footerFields: [expect.objectContaining({ key: "tier", value: "Family" })],
+			additionalInfoFields: [
+				expect.objectContaining({ key: "hours", value: "9-5" }),
+			],
+			backFields: [expect.objectContaining({ key: "terms", value: "Rules" })],
+		});
+		expect(json.generic).toMatchObject({
+			primaryFields: [expect.objectContaining({ key: "name" })],
+			secondaryFields: [expect.objectContaining({ key: "since" })],
+		});
+	});
 });

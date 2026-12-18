@@ -33,8 +33,8 @@ export const WALLET_ERROR_CODES = {
 	APPLE_INVALID_SIGNER_CERT: {
 		status: 500,
 		message: "Invalid Apple signing certificate.",
-		why: "signerCert could not be parsed as a PEM certificate.",
-		fix: "Export your Pass Type ID certificate as PEM and pass its contents as signerCert.",
+		why: "signerCert could not be parsed as a PEM certificate, or its Pass Type ID (UID) or Team ID (OU) does not match passTypeIdentifier / teamId.",
+		fix: "Export the Pass Type ID certificate matching passTypeIdentifier and teamId as PEM and pass its contents as signerCert.",
 	},
 	APPLE_INVALID_SIGNER_KEY: {
 		status: 500,

@@ -22,10 +22,21 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "sideEffects": false,
+  "bin": {
+    "passlet": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./inspect": {
+      "types": "./dist/inspect.d.ts",
+      "default": "./dist/inspect.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "main": "./dist/index.js",
@@ -33,6 +44,7 @@
   "files": [
     "dist",
     "README.md",
+    "SKILL.md",
     "LICENSE"
   ],
   "publishConfig": {
@@ -48,8 +60,10 @@
     "test:watch": "vitest --project unit --project integration",
     "bench": "vitest bench --run --project bench",
     "check-size": "node scripts/check-size.mjs",
+    "generate-docs": "node scripts/generate-errors-doc.ts",
+    "check-docs": "node scripts/generate-errors-doc.ts --check",
     "update-google-schema": "node scripts/update-google-schema.ts && biome format --write test/support/google-discovery.json",
-    "prepack": "cp ../../README.md ../../LICENSE ."
+    "prepack": "cp ../../README.md ../../SKILL.md ../../LICENSE ."
   },
   "devDependencies": {
     "@passlet/config": "workspace:*",

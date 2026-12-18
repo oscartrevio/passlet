@@ -10,7 +10,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import JSZip from "jszip";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { Wallet, type WalletConfig } from "../../src/index";
+import { field, Wallet, type WalletConfig } from "../../src/index";
+import { inspectPkpass } from "../../src/inspect";
+import { createMemoryRegistrations, TEST_PNG } from "../../src/testing";
 import { expectSignedBy, parseSignature, readPkpass } from "../support/apple";
 import {
 	FIXTURES,
@@ -105,6 +107,171 @@ describe.skipIf(!process.env.APPLE_SIGNER_CERT)(
 				passTypeIdentifier: subjectField(signerCert, "UID"),
 				teamIdentifier: subjectField(signerCert, "OU"),
 			});
+			// Also verify through the public passlet/inspect oracle.
+			const inspected = inspectPkpass(bytes);
+			expect(inspected.ok).toBe(true);
+			expect(inspected.issues.filter((i) => i.severity === "error")).toEqual(
+				[]
+			);
+		});
+
+		it("issues a Poster Generic Pass with artwork and Featured Actions that passes inspectPkpass", async () => {
+			const wallet = new Wallet(credentials);
+			const card = wallet.generic({
+				id: "e2e-poster-generic",
+				name: "Museum Poster",
+				color: "#1c1917",
+				apple: {
+					poster: true,
+					icon: { base: TEST_PNG, retina: TEST_PNG },
+					artwork: TEST_PNG,
+					primaryLogo: TEST_PNG,
+					featuredActions: [
+						{
+							identifier: "benefits",
+							type: "membershipBenefits",
+							url: "https://example.com/benefits",
+						},
+					],
+				},
+				fields: [
+					field.header("memberNo", "Guest No.", "102035"),
+					field.primary("memberName", "Name", "Ada Lovelace"),
+					field.footer("tier", "Tier", "Family Pass"),
+					field.additionalInfo("hours", "Hours", "10am-5pm"),
+					field.back("terms", "Terms", "Demo poster pass."),
+				],
+			});
+			const { apple: bytes } = await card.create({
+				serialNumber: "e2e-poster-001",
+				barcode: { format: "QR", value: "POSTER-001" },
+			});
+			if (!bytes) {
+				throw new Error("no Apple poster pass was issued");
+			}
+			writeFileSync(`${OUT_DIR}poster-generic.pkpass`, bytes);
+			const inspected = inspectPkpass(bytes);
+			expect(inspected.ok).toBe(true);
+			expect(inspected.passJson).toMatchObject({
+				posterGeneric: {
+					footerFields: [expect.objectContaining({ key: "tier" })],
+					additionalInfoFields: [expect.objectContaining({ key: "hours" })],
+				},
+			});
+		});
+
+		it("runs the full Apple web service device lifecycle with real signing credentials", async () => {
+			const registrations = createMemoryRegistrations();
+			const secret = "e2e-web-service-secret-at-least-32-chars";
+			const serialNumber = "e2e-ws-001";
+			const deviceId = "device-e2e-1";
+			const pushToken = "0123456789abcdef0123456789abcdef";
+			let points = "100";
+			let updatedAt = new Date(Date.now() - 5000);
+			let card: ReturnType<Wallet["loyalty"]> | undefined;
+
+			const wallet = new Wallet({
+				apple: {
+					...(credentials.apple as NonNullable<WalletConfig["apple"]>),
+					webService: {
+						url: "https://example.com/api/wallet",
+						secret,
+						registrations,
+					},
+				},
+				load(serial) {
+					if (serial !== serialNumber || !card) {
+						return null;
+					}
+					return {
+						template: card,
+						content: { serialNumber, values: { points } },
+						updatedAt,
+					};
+				},
+			});
+			card = wallet.loyalty({
+				id: "e2e-ws-loyalty",
+				name: "Web Service Rewards",
+				apple: { icon: { base: TEST_PNG, retina: TEST_PNG } },
+				fields: [
+					field.primary("points", "Points", {
+						changeMessage: "Points updated to %@",
+					}),
+				],
+			});
+
+			const initial = await card.create({
+				serialNumber,
+				values: { points },
+			});
+			const initialInspected = inspectPkpass(initial.apple as Uint8Array);
+			expect(initialInspected.ok).toBe(true);
+			const authToken = String(initialInspected.passJson?.authenticationToken);
+			expect(authToken.length).toBeGreaterThanOrEqual(16);
+
+			const passType = credentials.apple?.passTypeIdentifier ?? "";
+			const base = "https://example.com/api/wallet/v1";
+
+			// 1. Register device
+			const regRes = await wallet.handler(
+				new Request(
+					`${base}/devices/${deviceId}/registrations/${passType}/${serialNumber}`,
+					{
+						method: "POST",
+						headers: {
+							authorization: `ApplePass ${authToken}`,
+							"content-type": "application/json",
+						},
+						body: JSON.stringify({ pushToken }),
+					}
+				)
+			);
+			expect(regRes.status).toBe(201);
+
+			// 2. Update pass state and list updatable passes
+			points = "250";
+			updatedAt = new Date(Date.now() - 2000);
+			const listRes = await wallet.handler(
+				new Request(
+					`${base}/devices/${deviceId}/registrations/${passType}?passesUpdatedSince=0`
+				)
+			);
+			expect(listRes.status).toBe(200);
+			expect(await listRes.json()).toMatchObject({
+				serialNumbers: [serialNumber],
+			});
+
+			// 3. Download updated signed pass and verify signature + new value
+			const getRes = await wallet.handler(
+				new Request(`${base}/passes/${passType}/${serialNumber}`, {
+					headers: { authorization: `ApplePass ${authToken}` },
+				})
+			);
+			expect(getRes.status).toBe(200);
+			const updatedBytes = new Uint8Array(await getRes.arrayBuffer());
+			const updatedInspected = inspectPkpass(updatedBytes);
+			expect(updatedInspected.ok).toBe(true);
+			expect(updatedInspected.passJson).toMatchObject({
+				storeCard: {
+					primaryFields: [
+						expect.objectContaining({ key: "points", value: "250" }),
+					],
+				},
+			});
+
+			// 4. Unregister device
+			const delRes = await wallet.handler(
+				new Request(
+					`${base}/devices/${deviceId}/registrations/${passType}/${serialNumber}`,
+					{
+						method: "DELETE",
+						headers: { authorization: `ApplePass ${authToken}` },
+					}
+				)
+			);
+			expect(delRes.status).toBe(200);
+			expect(registrations.rows()).toEqual([]);
 		});
 
 		// openssl, not passlet's own parser, checks each inner pass the way
