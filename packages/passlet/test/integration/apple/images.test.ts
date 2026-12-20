@@ -243,14 +243,19 @@ describe("downloads", () => {
   it("downloads every resolution of an image at once", async () => {
     let inFlight = 0;
     let mostInFlight = 0;
-    const gate = Promise.withResolvers<undefined>();
+    // Promise.withResolvers requires Node 22+; passlet tests run on Node 20.19.
+    let openGate = () => {};
+    // oxlint-disable-next-line promise/avoid-new -- deferred gate for concurrent fetch test
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
     stubFetch(async (url) => {
       inFlight += 1;
       mostInFlight = Math.max(mostInFlight, inFlight);
       if (inFlight === 3) {
-        gate.resolve(undefined);
+        openGate();
       }
-      await gate.promise;
+      await gate;
       inFlight -= 1;
       return new Response(Uint8Array.of(url.length));
     });

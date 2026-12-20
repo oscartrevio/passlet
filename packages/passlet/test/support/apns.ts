@@ -172,17 +172,20 @@ export async function startApns(
       if (received.length >= count) {
         return;
       }
-      const { promise, resolve } = Promise.withResolvers<undefined>();
-      const check = (s: ServerHttp2Stream) => {
-        s.once("end", () => {
+      // Promise.withResolvers requires Node 22+; passlet tests run on Node 20.19.
+      // oxlint-disable-next-line promise/avoid-new -- wait for N HTTP/2 streams on Node 20+
+      await new Promise<void>((resolve) => {
+        const onEnd = () => {
           if (received.length >= count) {
-            server.off("stream", check);
-            resolve(undefined);
+            server.off("stream", onStream);
+            resolve();
           }
-        });
-      };
-      server.on("stream", check);
-      await promise;
+        };
+        const onStream = (s: ServerHttp2Stream) => {
+          s.once("end", onEnd);
+        };
+        server.on("stream", onStream);
+      });
     },
     release() {
       for (const stream of held.splice(0)) {
