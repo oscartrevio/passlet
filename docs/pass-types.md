@@ -35,8 +35,8 @@ const membership = wallet.generic({
   apple: {
     poster: true,
     icon,
-    artwork: posterArtworkPng,      // 358×448 @1x unblurred artwork
-    primaryLogo: primaryLogoPng,    // up to 126×30 @1x
+    artwork: posterArtworkPng, // 358×448 @1x unblurred artwork
+    primaryLogo: primaryLogoPng, // up to 126×30 @1x
     featuredActions: [
       {
         identifier: "benefits",

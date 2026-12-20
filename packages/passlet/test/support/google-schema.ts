@@ -12,97 +12,100 @@ import discovery from "./google-discovery.json" with { type: "json" };
 export type GoogleResource = `${GoogleVertical}${"Class" | "Object"}`;
 
 interface Property {
-	$ref?: string;
-	deprecated?: boolean;
-	enum?: string[];
-	items?: Property;
-	type?: string;
+  $ref?: string;
+  deprecated?: boolean;
+  enum?: string[];
+  items?: Property;
+  type?: string;
 }
 
 const schemas: Record<string, Record<string, Property> | undefined> =
-	discovery.schemas;
+  discovery.schemas;
 
 const DOC_BASE = "https://developers.google.com/wallet/reference/rest/v1";
 
 function propertyViolations(
-	property: Property,
-	value: unknown,
-	path: string
+  property: Property,
+  value: unknown,
+  path: string
 ): string[] {
-	// JSON.stringify drops undefined, and a PATCH clears a field with null.
-	if (value === undefined || value === null) {
-		return [];
-	}
-	if (property.deprecated) {
-		return [`${path} is deprecated`];
-	}
-	if (property.$ref) {
-		return schemaViolations(property.$ref, value, path);
-	}
-	if (property.type === "array") {
-		if (!Array.isArray(value)) {
-			return [`${path} must be an array`];
-		}
-		const items = property.items;
-		return items
-			? value.flatMap((item, index) =>
-					propertyViolations(items, item, `${path}[${index}]`)
-				)
-			: [];
-	}
-	const expected = property.type === "integer" ? "number" : property.type;
-	if (typeof value !== expected) {
-		return [`${path} must be a ${property.type}, got ${JSON.stringify(value)}`];
-	}
-	if (property.enum && !property.enum.includes(String(value))) {
-		return [`${path} has no current enum value ${JSON.stringify(value)}`];
-	}
-	return [];
+  // JSON.stringify drops undefined, and a PATCH clears a field with null.
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (property.deprecated) {
+    return [`${path} is deprecated`];
+  }
+  if (property.$ref) {
+    return schemaViolations(property.$ref, value, path);
+  }
+  if (property.type === "array") {
+    if (!Array.isArray(value)) {
+      return [`${path} must be an array`];
+    }
+    const { items } = property;
+    return items
+      ? value.flatMap((item, index) =>
+          propertyViolations(items, item, `${path}[${index}]`)
+        )
+      : [];
+  }
+  const expected = property.type === "integer" ? "number" : property.type;
+  if (typeof value !== expected) {
+    return [`${path} must be a ${property.type}, got ${JSON.stringify(value)}`];
+  }
+  if (
+    property.enum &&
+    (typeof value !== "string" || !property.enum.includes(value))
+  ) {
+    return [`${path} has no current enum value ${JSON.stringify(value)}`];
+  }
+  return [];
 }
 
 function schemaViolations(
-	schema: string,
-	value: unknown,
-	path: string
+  schema: string,
+  value: unknown,
+  path: string
 ): string[] {
-	const properties = schemas[schema];
-	if (!properties) {
-		throw new Error(`google-discovery.json has no schema ${schema}`);
-	}
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		return [`${path} must be a ${schema} object`];
-	}
-	return Object.entries(value).flatMap(([key, field]) => {
-		const property = properties[key];
-		if (property) {
-			return propertyViolations(property, field, `${path}.${key}`);
-		}
-		return field === undefined
-			? []
-			: [`${path}.${key} is not a ${schema} field`];
-	});
+  const properties = schemas[schema];
+  if (!properties) {
+    throw new Error(`google-discovery.json has no schema ${schema}`);
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return [`${path} must be a ${schema} object`];
+  }
+  return Object.entries(value).flatMap(([key, field]) => {
+    const property = properties[key];
+    if (property) {
+      return propertyViolations(property, field, `${path}.${key}`);
+    }
+    return field === undefined
+      ? []
+      : [`${path}.${key} is not a ${schema} field`];
+  });
 }
 
 // `loyaltyClass` → `LoyaltyClass`; the AddMessage body has its own schema.
 function assertSchema(resource: string, body: object): void {
-	const schema =
-		resource === "addMessage"
-			? "AddMessageRequest"
-			: `${resource.charAt(0).toUpperCase()}${resource.slice(1)}`;
-	const violations = schemaViolations(schema, body, resource);
-	if (violations.length > 0) {
-		throw new Error(
-			`${violations.join("\n")}\nSee ${DOC_BASE}/${resource.toLowerCase()} (discovery revision ${discovery.revision})`
-		);
-	}
+  const schema =
+    resource === "addMessage"
+      ? "AddMessageRequest"
+      : `${resource.charAt(0).toUpperCase()}${resource.slice(1)}`;
+  const violations = schemaViolations(schema, body, resource);
+  if (violations.length > 0) {
+    throw new Error(
+      `${violations.join("\n")}\nSee ${DOC_BASE}/${resource.toLowerCase()} (discovery revision ${discovery.revision})`
+    );
+  }
 }
 
 /** Throws unless `body` is a valid write of `resource`, nested fields included. */
 export function assertGoogleSchema(
-	resource: GoogleResource,
-	body: object
+  resource: GoogleResource,
+  body: object
 ): void {
-	assertSchema(resource, body);
+  assertSchema(resource, body);
 }
 
 /**
@@ -110,28 +113,28 @@ export function assertGoogleSchema(
  * `/loyaltyClass`, `/loyaltyObject/{id}`, `/loyaltyObject/{id}/addMessage`.
  */
 export function assertWalletRequest(
-	method: string,
-	path: string,
-	body: object | undefined
+  method: string,
+  path: string,
+  body: object | undefined
 ): void {
-	if ((method === "GET") !== (body === undefined)) {
-		throw new Error(`${method} ${path}: only GET is sent without a body`);
-	}
-	const [, resource = "", , action] = path.split("/");
-	if (body) {
-		assertSchema(action ?? resource, body);
-	}
+  if ((method === "GET") !== (body === undefined)) {
+    throw new Error(`${method} ${path}: only GET is sent without a body`);
+  }
+  const [, resource = "", , action] = path.split("/");
+  if (body) {
+    assertSchema(action ?? resource, body);
+  }
 }
 
 export function assertRequiredKeys(
-	resource: GoogleResource,
-	body: Record<string, unknown>,
-	required: readonly string[]
+  resource: GoogleResource,
+  body: Record<string, unknown>,
+  required: readonly string[]
 ): void {
-	const missing = required.filter((key) => body[key] === undefined);
-	if (missing.length > 0) {
-		throw new Error(
-			`${resource} is missing required key(s): ${missing.join(", ")}.\nSee ${DOC_BASE}/${resource.toLowerCase()}`
-		);
-	}
+  const missing = required.filter((key) => body[key] === undefined);
+  if (missing.length > 0) {
+    throw new Error(
+      `${resource} is missing required key(s): ${missing.join(", ")}.\nSee ${DOC_BASE}/${resource.toLowerCase()}`
+    );
+  }
 }

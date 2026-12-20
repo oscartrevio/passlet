@@ -14,25 +14,28 @@
 ### Major Changes
 
 - b323088: **Breaking.** A smaller, documented public API:
-  
+
   - Every option of every exported type now carries its documentation, so editors show it on hover.
   - The option types you build separately are exported: `AppleOptions`, `AppleEventTicketOptions`, `AppleBoardingPassOptions`, `AppleNfc`, `Beacon`, `RelevantDate`, `AppleContentOptions`, `GoogleOptions`, `GoogleBoardingPassOptions`, `GoogleContentOptions`, `TotpParameter`, `EventVenue`, `WalletErrorDefinition`, and `ParsedTemplate`, the type of `template.config`.
   - `PassTemplate` can no longer be constructed with `new`; get one from a `Wallet` method (`wallet.loyalty()`, …) as before. Its declaration no longer exposes passlet's provider internals.
   - `LocaleCode` is removed; `locales` keys were always plain BCP 47 strings.
   - `WALLET_ERROR_CODES` entries are typed as `WalletErrorDefinition` (`status: number`, `message`, `why`, `fix: string`) instead of their literal values. `WalletErrorCode` is unchanged.
   - `appLinkData` now takes the targets Google documents: `android: { packageName }` opens your Android app (Google's preferred target), `web: { uri, description }` opens a web page with the description Google requires on it, and `displayText` (at most 30 characters) labels the button. `appLinkData.ios` is removed, since Google no longer supports links to iOS apps, and so are each link's `title`, `description` and `logoUrl`, which Google no longer shows. https://developers.google.com/wallet/reference/rest/v1/AppLinkData
+
 - b323088: **Breaking.** Validation no longer bundles `zod/mini`: passlet checks templates and content with its own small validator. `dist/index.js` is 43% smaller than in 3.2.0 (205 KB → 116 KB, 33 KB gzipped), `import("passlet")` takes 15 ms instead of 25 ms, and building a template takes a quarter of the time. Unknown keys are still dropped and every default still applies; what changed for you:
-  
+
   - Messages are passlet's own, in English, and name the failing path once: `barcode.format: must be one of "QR", "PDF417", …`, `id: must not be empty` (was `TemplateConfig missing: id`), `google.valueAdded: accepts at most 10 entries`. A problem with the content as a whole reads `content: …`. `issues` still lists every failing path.
   - `expiresAt`, `validFrom` and Google message `displayInterval` dates now take any W3C timestamp, as Apple and Google do: a UTC offset (`"2026-12-09T13:00:00-07:00"`) and minute precision (`"2026-12-09T13:00-07:00"`) were rejected before. A time zone is still required. `startsAt`, `endsAt`, `departure` and `arrival` also take minute precision with a zone.
   - Apple image URLs must be `http:` or `https:`, since passlet downloads them. Google `links[].uri` and `valueAdded[].uri` must carry a scheme (`https:`, `tel:`, `mailto:`, `geo:`, an app deep link), as Google requires; an empty string was the only thing rejected before.
   - A beacon `proximityUUID` may be any 8-4-4-4-12 hex UUID, not only RFC 9562 versions, and email options take any `name@domain.tld`.
   - An Apple `relevantDates` entry with both `date` and `startDate`/`endDate` is rejected at that entry, since Apple defines each entry as one or the other; it was read as `{ date }` before.
+
 - b323088: **Breaking.** Every pass is built through one path, so the same checks apply everywhere:
-  
+
   - A template that reaches a `Wallet` from elsewhere, returned by `load` (for `wallet.update()` and the Apple web service) or passed to `createBundle()`, is checked against that Wallet's credentials the first time it is used. A boarding pass without `transitType` returned by `load` now throws `APPLE_BOARDING_MISSING_TRANSIT_TYPE` instead of producing a pass Apple cannot render. `createBundle()` accepts a template built by another `Wallet` once it passes those checks, instead of rejecting it with `PASS_BUNDLE_INVALID`.
   - When `apple.webService.registrations` fails during `wallet.update()`, the error is a `WalletError` with the new code `APPLE_REGISTRATIONS_FAILED`, your storage's error as `cause`, and, with Google configured, `results`, so you can tell that Google already applied the update. It used to be your storage's own error, without `results`.
   - `template.expire()` throws `GOOGLE_NOT_CONFIGURED` without Google credentials, as `publish()` and `sendMessage()` do, instead of silently doing nothing.
+
 - b323088: **Breaking.** passlet is now published as an ES module only, and needs Node.js `^20.19.0 || >=22.12.0`. Those versions load ES modules with `require()`, so CommonJS apps keep calling `require("passlet")` unchanged (Node 22.12 prints a one-time `ExperimentalWarning` for it; later 22.x releases don't); only Node 20.15–20.18 and 22.0–22.11 must upgrade (Node 20 itself reached end of life in April 2026). Dropping the CommonJS copy halves the package (`index.cjs` and `index.d.cts` are gone) and removes the dual-package hazard where an app that loaded passlet both ways got two `WalletError` classes, so `instanceof WalletError` and the check that a template belongs to its `Wallet` failed across them.
 
 ### Patch Changes
@@ -75,7 +78,7 @@
 ### Minor Changes
 
 - eec6556: passlet now has no runtime dependencies. Validation is bundled from `zod/mini`, so installing passlet no longer pulls in `zod` (8 MB), and the package loads faster.
-  
+
   Schema defaults now apply: a coupon without `redemptionChannel` is issued as `"both"` instead of failing on Google, and a barcode without `format` renders as QR on both wallets. Fields with a default (`redemptionChannel`, barcode `format`, `fields`, Google message `messageType`, rotating barcode `type`, `periodMillis` and `algorithm`) are optional in the types, and `template.config` holds the config with its defaults applied.
 
 ### Patch Changes
@@ -88,7 +91,7 @@
 ### Major Changes
 
 - 23d57fb: **Breaking.** Upgrade with the [migration guide](https://github.com/oscartrevio/passlet/releases/tag/passlet%403.0.0).
-  
+
   - **Pass updates.** Give `new Wallet()` a `load(serialNumber)` function and call `wallet.update(serialNumber, { notify: true })` after your data changes. Google objects update in place; Apple devices get an APNs push and download the new pass from `wallet.handler`, the built-in Apple web service (`apple.webService: { url, secret, registrations }`; mount it with `toNodeListener` outside Fetch-based frameworks). Each Apple pass gets its own authentication token.
   - **Bundles.** `wallet.createBundle([{ template, content }, ...])` issues up to 10 passes at once: an Apple `.pkpasses` bundle (`APPLE_PASSES_CONTENT_TYPE`) and one Google save JWT. `content.group` groups related passes in both wallets.
   - **Pass vocabulary.** `Pass` → `PassTemplate`, `CreateConfig` → `PassContent`, `wallet.event()` → `wallet.eventTicket()`, `wallet.flight()` → `wallet.boardingPass()`, and the matching types.
@@ -99,9 +102,9 @@
 ### Minor Changes
 
 - 23d57fb: Drop `node-forge`, `jose` and `jszip`: passlet now depends only on `zod`. Apple signatures, Google JWTs and `.pkpass` archives are built with Node's own `crypto` and `zlib`, producing the same output as before. This also removes the `node-forge` security advisory from your dependency tree.
-  
+
   Other changes:
-  
+
   - CommonJS consumers now get the CommonJS type declarations (`index.d.cts`); before, `require("passlet")` resolved ESM types.
   - Google `privateKey` now also accepts a PKCS#1 (`BEGIN RSA PRIVATE KEY`) PEM.
   - `engines` now declares Node.js `>=20.15`.
@@ -135,7 +138,6 @@
 - 225858c: Vendor-documentation audit: fixes, new Wallet features, and golden-file contract tests.
 
   ### Added
-
   - Google transit vertical: `google.transit` on a flight pass issues `transitClass`/`transitObject` (rail, bus, tram, ferry) instead of the air-only `flightClass`
   - Google `linksModuleData`, `imageModulesData`, and `valueAddedModuleData` via `google.links`, `google.images`, and `google.valueAdded`
   - Push notifications on Google pass updates: `pass.update(config, { notify: true })`
@@ -149,7 +151,6 @@
   - Template requirements (Apple icon, Google logo) now validate at construction instead of first `create()`
 
   ### Fixed
-
   - Google generic passes now render their color, logo, and hero image (`genericClass` has no branding fields; they belong on `genericObject`)
   - Wide logos now use the field name each Google class defines (`wideProgramLogo`, `wideLogo`, `wideTitleImage`, `wideAirlineLogo`); `wideProgramBanner` does not exist
   - Flight arrival time moved to the top-level `localScheduledArrivalDateTime` field on `flightClass`
@@ -167,51 +168,28 @@
 
 ### Minor Changes
 
-- affb2d9: Expand Apple Wallet semantic tags: well-known display fields are now mapped to
-  additional semantic tags — flight `gate`/`terminal`/`boardingZone`/`seat` to
-  `departureGate`/`departureTerminal`/`boardingGroup`/`seats`, and event
-  `venue`/`section`/`row`/`seat` to `venueName`/`seats` — so Wallet can render
-  structured boarding and event details.
-- 707869b: Map Google event fields to structured slots: `seat`/`row`/`section`/`gate` now
-  populate `eventTicketObject.seatInfo` (rendered in Google's dedicated ticket UI
-  instead of generic text modules), and a new structured event `venue`
-  (`{ name, address }`) populates `eventTicketClass.venue`.
-- 3d45efa: Add an optional `origins` field to `GoogleCredentials`. When set, it is included
-  as the `origins` claim in the "Add to Google Wallet" JWT — required for the
-  embeddable web save button to render.
+- affb2d9: Expand Apple Wallet semantic tags: well-known display fields are now mapped to additional semantic tags — flight `gate`/`terminal`/`boardingZone`/`seat` to `departureGate`/`departureTerminal`/`boardingGroup`/`seats`, and event `venue`/`section`/`row`/`seat` to `venueName`/`seats` — so Wallet can render structured boarding and event details.
+- 707869b: Map Google event fields to structured slots: `seat`/`row`/`section`/`gate` now populate `eventTicketObject.seatInfo` (rendered in Google's dedicated ticket UI instead of generic text modules), and a new structured event `venue` (`{ name, address }`) populates `eventTicketClass.venue`.
+- 3d45efa: Add an optional `origins` field to `GoogleCredentials`. When set, it is included as the `origins` claim in the "Add to Google Wallet" JWT — required for the embeddable web save button to render.
 
 ### Patch Changes
 
 - e4efdec: Apple Wallet correctness hardening:
 
-  - Emit the deprecated singular `barcode` alongside `barcodes` for older-OS
-    fallback (L-1).
-  - Encode QR/Aztec barcode payloads as UTF-8 so non-Latin-1 characters are not
-    mangled; PDF417/Code128 stay on iso-8859-1 (L-9).
+  - Emit the deprecated singular `barcode` alongside `barcodes` for older-OS fallback (L-1).
+  - Encode QR/Aztec barcode payloads as UTF-8 so non-Latin-1 characters are not mangled; PDF417/Code128 stay on iso-8859-1 (L-9).
   - Reject a field `changeMessage` that lacks the required `%@` placeholder (L-2).
-  - Only emit `row` on auxiliary fields, and drop `textAlignment` on primary/back
-    fields, matching Apple's field rules (L-4, L-5).
-  - Warn when the icon has no `@2x` variant, and when an event ticket sets both a
-    `strip` and a `background`/`thumbnail` (L-7, L-6).
-  - Throw `APPLE_APP_LAUNCH_URL_REQUIRES_STORE_IDS` when `appLaunchURL` is set
-    without `associatedStoreIdentifiers` (L-8).
+  - Only emit `row` on auxiliary fields, and drop `textAlignment` on primary/back fields, matching Apple's field rules (L-4, L-5).
+  - Warn when the icon has no `@2x` variant, and when an event ticket sets both a `strip` and a `background`/`thumbnail` (L-7, L-6).
+  - Throw `APPLE_APP_LAUNCH_URL_REQUIRES_STORE_IDS` when `appLaunchURL` is set without `associatedStoreIdentifiers` (L-8).
 
 - 84830ba: Cleanup and flight passenger handling:
 
-  - Validate a static field `value` against its style: numeric for `numberStyle`,
-    a parseable datetime for `dateStyle`/`timeStyle` (L-3).
-  - Google flight passes now throw `GOOGLE_FLIGHT_MISSING_PASSENGER_NAME` when
-    `passengerName` is absent instead of sending an empty (and rejected) value
-    (L-11).
-  - Remove dead code: the unreachable `transitType` default and the never-thrown
-    `APPLE_UNSUPPORTED_BARCODE_FORMAT` error code (L-10).
+  - Validate a static field `value` against its style: numeric for `numberStyle`, a parseable datetime for `dateStyle`/`timeStyle` (L-3).
+  - Google flight passes now throw `GOOGLE_FLIGHT_MISSING_PASSENGER_NAME` when `passengerName` is absent instead of sending an empty (and rejected) value (L-11).
+  - Remove dead code: the unreachable `transitType` default and the never-thrown `APPLE_UNSUPPORTED_BARCODE_FORMAT` error code (L-10).
 
-- a8b2b22: Treat event and flight display datetimes as local venue/airport wall-clock
-  time. `startsAt`/`endsAt`/`departure`/`arrival` now accept ISO datetimes with or
-  without a UTC offset; any offset is preserved for Apple semantics and stripped
-  for Google (which derives the timezone from the venue/airport and rejects an
-  offset on flight times). This fixes flight class creation when an offset was
-  provided and removes the previous UTC-relabelling ambiguity.
+- a8b2b22: Treat event and flight display datetimes as local venue/airport wall-clock time. `startsAt`/`endsAt`/`departure`/`arrival` now accept ISO datetimes with or without a UTC offset; any offset is preserved for Apple semantics and stripped for Google (which derives the timezone from the venue/airport and rejects an offset on flight times). This fixes flight class creation when an offset was provided and removes the previous UTC-relabelling ambiguity.
 
 ## 1.1.1
 
@@ -225,37 +203,21 @@
 
 - c38c747: Fix Apple Wallet correctness gaps surfaced by a spec audit:
 
-  - Flight and event passes now emit top-level **semantic tags**
-    (`airlineCode`, `flightCode`, `flightNumber`, `departureAirportCode`,
-    `destinationAirportCode`, `originalDepartureDate`/`originalArrivalDate`,
-    `eventName`, `eventStartDate`/`eventEndDate`). Previously this structured
-    data was dropped entirely on Apple, so Wallet could not offer flight
-    tracking or event relevance.
-  - `relevantDates` is now derived from event `startsAt`/`endsAt` and flight
-    `departure`/`arrival` when `apple.relevantDates` is not set explicitly,
-    giving these passes lock-screen relevance.
-  - `apple.logoText` is no longer force-defaulted to the pass name (it is only
-    emitted when you set it), and is omitted for poster event tickets where
-    Apple uses `eventLogoText` instead.
-  - `apple.relevantDates` now accepts the single-moment `{ date }` form and
-    requires `endDate` whenever `startDate` is given.
+  - Flight and event passes now emit top-level **semantic tags** (`airlineCode`, `flightCode`, `flightNumber`, `departureAirportCode`, `destinationAirportCode`, `originalDepartureDate`/`originalArrivalDate`, `eventName`, `eventStartDate`/`eventEndDate`). Previously this structured data was dropped entirely on Apple, so Wallet could not offer flight tracking or event relevance.
+  - `relevantDates` is now derived from event `startsAt`/`endsAt` and flight `departure`/`arrival` when `apple.relevantDates` is not set explicitly, giving these passes lock-screen relevance.
+  - `apple.logoText` is no longer force-defaulted to the pass name (it is only emitted when you set it), and is omitted for poster event tickets where Apple uses `eventLogoText` instead.
+  - `apple.relevantDates` now accepts the single-moment `{ date }` form and requires `endDate` whenever `startDate` is given.
   - `apple.nfc.encryptionPublicKey` is now required when `nfc` is present.
-  - `apple.webServiceURL` now requires an `authenticationToken`
-    (`APPLE_MISSING_AUTH_TOKEN`).
+  - `apple.webServiceURL` now requires an `authenticationToken` (`APPLE_MISSING_AUTH_TOKEN`).
 
 ### Patch Changes
 
 - cfed976: Fix Google Wallet required-field correctness bugs surfaced by a spec audit:
 
-  - `giftCardObject` now emits the required `cardNumber` (sourced from a
-    `cardNumber` field, falling back to the serial number). Previously every
-    gift-card object was rejected by the Wallet API.
-  - `genericObject` now always includes the required `header`, falling back to
-    the pass name when there is no primary field.
-  - Flight passes now validate that `departure` is present, since Google
-    `flightClass` requires `localScheduledDepartureDateTime`.
-  - `google.messages[].messageType` no longer accepts the invalid
-    `"expireNotification"` value; only `TEXT` and `TEXT_AND_NOTIFY` are allowed.
+  - `giftCardObject` now emits the required `cardNumber` (sourced from a `cardNumber` field, falling back to the serial number). Previously every gift-card object was rejected by the Wallet API.
+  - `genericObject` now always includes the required `header`, falling back to the pass name when there is no primary field.
+  - Flight passes now validate that `departure` is present, since Google `flightClass` requires `localScheduledDepartureDateTime`.
+  - `google.messages[].messageType` no longer accepts the invalid `"expireNotification"` value; only `TEXT` and `TEXT_AND_NOTIFY` are allowed.
 
 ## 1.0.3
 
@@ -269,10 +231,7 @@
 
 - 0c8500e: chore: update dependencies to latest
 
-  Bumps the toolchain and dependencies to their latest versions (TypeScript 6.0,
-  Biome 2.4.16, ultracite 7.8.2, commitlint 21, vitest, tsup, and others). `jose`
-  is intentionally held at v5 because v6 is ESM-only and would break the published
-  CommonJS bundle.
+  Bumps the toolchain and dependencies to their latest versions (TypeScript 6.0, Biome 2.4.16, ultracite 7.8.2, commitlint 21, vitest, tsup, and others). `jose` is intentionally held at v5 because v6 is ESM-only and would break the published CommonJS bundle.
 
 ## 1.0.1
 

@@ -41,7 +41,10 @@ npm install passlet
 ```ts
 import { field, Wallet } from "passlet";
 
-const wallet = new Wallet({ apple: appleCredentials, google: googleCredentials });
+const wallet = new Wallet({
+  apple: appleCredentials,
+  google: googleCredentials,
+});
 
 const rewards = wallet.loyalty({
   id: "rewards",
@@ -51,7 +54,10 @@ const rewards = wallet.loyalty({
   fields: [field.primary("points", "Points")],
 });
 
-const pass = await rewards.create({ serialNumber: "member-123", values: { points: "1250" } });
+const pass = await rewards.create({
+  serialNumber: "member-123",
+  values: { points: "1250" },
+});
 // pass.apple → .pkpass bytes · pass.google → JWT for googleSaveUrl()
 ```
 
@@ -60,7 +66,7 @@ Runs on the server, Node.js 20.19+ or 22.12+, with no dependencies. Leave out ei
 ## Pass types
 
 | Method | For | Apple | Google |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `loyalty()` | Rewards and memberships | Store card | Loyalty |
 | `eventTicket()` | Concerts, matches, conferences | Event ticket | Event ticket |
 | `boardingPass()` | Flights, trains, buses, ferries | Boarding pass | Flight or transit |

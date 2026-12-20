@@ -12,12 +12,12 @@ const sizes = { raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length };
 
 let failed = false;
 for (const [kind, size] of Object.entries(sizes)) {
-	const over = size > BUDGET[kind];
-	failed ||= over;
-	console.log(
-		`${over ? "✗" : "✓"} dist/index.js ${kind}: ${size} B (budget ${BUDGET[kind]} B)`
-	);
+  const over = size > BUDGET[kind];
+  failed ||= over;
+  console.log(
+    `${over ? "✗" : "✓"} dist/index.js ${kind}: ${size} B (budget ${BUDGET[kind]} B)`
+  );
 }
 if (failed) {
-	process.exitCode = 1;
+  process.exitCode = 1;
 }
