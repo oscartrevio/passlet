@@ -44,33 +44,33 @@ import type { PassTemplate } from "./template";
  * ```
  */
 export interface AppleExternalSigner {
-	/**
-	 * Digest used for both the CMS digest algorithm and the signature.
-	 * Defaults to `"sha256"`, as the in-memory key path uses; `"sha1"` is
-	 * rejected by most KMS providers.
-	 */
-	digestAlgorithm?: "sha1" | "sha256";
-	/**
-	 * Signs the DER-encoded signed attributes with RSASSA-PKCS1-v1_5 and returns
-	 * the raw signature bytes (not DER-wrapped, not base64).
-	 */
-	sign(signedAttributes: Uint8Array): Promise<Uint8Array> | Uint8Array;
+  /**
+   * Digest used for both the CMS digest algorithm and the signature.
+   * Defaults to `"sha256"`, as the in-memory key path uses; `"sha1"` is
+   * rejected by most KMS providers.
+   */
+  digestAlgorithm?: "sha1" | "sha256";
+  /**
+   * Signs the DER-encoded signed attributes with RSASSA-PKCS1-v1_5 and returns
+   * the raw signature bytes (not DER-wrapped, not base64).
+   */
+  sign(signedAttributes: Uint8Array): Promise<Uint8Array> | Uint8Array;
 }
 
 interface AppleCredentialsBase {
-	/** Pass type identifier registered in your Apple Developer account. @example "pass.com.yourcompany.app" */
-	passTypeIdentifier: string;
-	/** PEM-encoded pass signing certificate from Apple Developer. */
-	signerCert: string;
-	/** Your 10-character Apple Team ID. @example "ABCD1234EF" */
-	teamId: string;
-	/**
-	 * Serve Apple's pass web service from `wallet.handler` so issued passes
-	 * update in place. Without it, Apple passes are static once issued.
-	 */
-	webService?: AppleWebService;
-	/** PEM-encoded Apple WWDR intermediate certificate that issued `signerCert`. */
-	wwdr: string;
+  /** Pass type identifier registered in your Apple Developer account. @example "pass.com.yourcompany.app" */
+  passTypeIdentifier: string;
+  /** PEM-encoded pass signing certificate from Apple Developer. */
+  signerCert: string;
+  /** Your 10-character Apple Team ID. @example "ABCD1234EF" */
+  teamId: string;
+  /**
+   * Serve Apple's pass web service from `wallet.handler` so issued passes
+   * update in place. Without it, Apple passes are static once issued.
+   */
+  webService?: AppleWebService;
+  /** PEM-encoded Apple WWDR intermediate certificate that issued `signerCert`. */
+  wwdr: string;
 }
 
 /**
@@ -83,45 +83,45 @@ interface AppleCredentialsBase {
  * against each other when the `Wallet` is built.
  */
 export type AppleCredentials =
-	| (AppleCredentialsBase & {
-			/** Not allowed with `signerKey`. */
-			signer?: never;
-			/** PEM-encoded private key paired with `signerCert`. */
-			signerKey: string;
-	  })
-	| (AppleCredentialsBase & {
-			/** Externally-held signing key (KMS/HSM) used instead of `signerKey`. */
-			signer: AppleExternalSigner;
-			/** Not allowed with `signer`. */
-			signerKey?: never;
-	  });
+  | (AppleCredentialsBase & {
+      /** Not allowed with `signerKey`. */
+      signer?: never;
+      /** PEM-encoded private key paired with `signerCert`. */
+      signerKey: string;
+    })
+  | (AppleCredentialsBase & {
+      /** Externally-held signing key (KMS/HSM) used instead of `signerKey`. */
+      signer: AppleExternalSigner;
+      /** Not allowed with `signer`. */
+      signerKey?: never;
+    });
 
 /** Credentials for signing Google Wallet JWTs and calling the Wallet REST API. */
 export interface GoogleCredentials {
-	/** `client_email` from your Google Cloud service account JSON key. */
-	clientEmail: string;
-	/** Issuer ID from the Google Pay & Wallet Console. */
-	issuerId: string;
-	/**
-	 * Approved domains where the "Add to Google Wallet" button is embedded.
-	 * Required for the web save button to render (e.g. `["https://example.com"]`).
-	 */
-	origins?: string[];
-	/** `private_key` from your Google Cloud service account JSON key (PEM RSA key). */
-	privateKey: string;
+  /** `client_email` from your Google Cloud service account JSON key. */
+  clientEmail: string;
+  /** Issuer ID from the Google Pay & Wallet Console. */
+  issuerId: string;
+  /**
+   * Approved domains where the "Add to Google Wallet" button is embedded.
+   * Required for the web save button to render (e.g. `["https://example.com"]`).
+   */
+  origins?: string[];
+  /** `private_key` from your Google Cloud service account JSON key (PEM RSA key). */
+  privateKey: string;
 }
 
 /** Configuration passed to {@link Wallet}. Omit a provider to skip that platform. */
 export interface WalletConfig {
-	/** Apple Wallet credentials. Required to generate `.pkpass` files. */
-	apple?: AppleCredentials;
-	/** Google Wallet credentials. Required to generate Google Wallet JWTs. */
-	google?: GoogleCredentials;
-	/**
-	 * Reads a pass's current content by serial number. Required by
-	 * `wallet.update()` and by `apple.webService`, which re-render passes from it.
-	 */
-	load?: LoadPass;
+  /** Apple Wallet credentials. Required to generate `.pkpass` files. */
+  apple?: AppleCredentials;
+  /** Google Wallet credentials. Required to generate Google Wallet JWTs. */
+  google?: GoogleCredentials;
+  /**
+   * Reads a pass's current content by serial number. Required by
+   * `wallet.update()` and by `apple.webService`, which re-render passes from it.
+   */
+  load?: LoadPass;
 }
 
 /**
@@ -130,30 +130,30 @@ export interface WalletConfig {
  * truth for both wallets.
  */
 export interface LoadedPass {
-	/** Recipient data, exactly as you'd pass it to `create()`. */
-	content: Omit<PassContent, "serialNumber">;
-	/** The template the pass was issued from. */
-	template: PassTemplate;
-	/**
-	 * When this pass's content last changed. Apple devices use it to skip
-	 * passes that haven't changed since they last asked.
-	 */
-	updatedAt: Date;
+  /** Recipient data, exactly as you'd pass it to `create()`. */
+  content: Omit<PassContent, "serialNumber">;
+  /** The template the pass was issued from. */
+  template: PassTemplate;
+  /**
+   * When this pass's content last changed. Apple devices use it to skip
+   * passes that haven't changed since they last asked.
+   */
+  updatedAt: Date;
 }
 
 /** Reads a pass's current content, or `null` if your app has no such pass. */
 export type LoadPass = (
-	serialNumber: string
+  serialNumber: string
 ) => Promise<LoadedPass | null> | LoadedPass | null;
 
 /** One Apple device that added a pass and asked to hear about its updates. */
 export interface PassRegistration {
-	/** Apple's device library identifier. Not a hardware ID; it can change. */
-	deviceLibraryIdentifier: string;
-	/** APNs token for this device. */
-	pushToken: string;
-	/** The registered pass. */
-	serialNumber: string;
+  /** Apple's device library identifier. Not a hardware ID; it can change. */
+  deviceLibraryIdentifier: string;
+  /** APNs token for this device. */
+  pushToken: string;
+  /** The registered pass. */
+  serialNumber: string;
 }
 
 /**
@@ -161,40 +161,40 @@ export interface PassRegistration {
  * `(deviceLibraryIdentifier, serialNumber)` pair, holding the device's `pushToken`.
  */
 export interface PassRegistrations {
-	/**
-	 * Save a registration, replacing the push token if the pair exists.
-	 * Resolve `true` when the pair is new, `false` when it already existed.
-	 */
-	add(registration: PassRegistration): Promise<boolean>;
-	/** Every device registered for a pass. */
-	devices(
-		serialNumber: string
-	): Promise<Omit<PassRegistration, "serialNumber">[]>;
-	/** Delete a registration. Deleting a missing pair is not an error. */
-	remove(deviceLibraryIdentifier: string, serialNumber: string): Promise<void>;
-	/** Every pass a device is registered for. */
-	serialNumbers(deviceLibraryIdentifier: string): Promise<string[]>;
-	/**
-	 * Optional fast path for Apple's "Get the List of Updatable Passes", which
-	 * devices call to learn what changed: the passes a device is registered for,
-	 * each with the `updatedAt` that `load` would return for it. You may leave
-	 * out passes not updated after `passesUpdatedSince` (absent on a device's
-	 * first ask) and passes your app no longer has.
-	 *
-	 * Without it, passlet calls `serialNumbers` and then `load` for every pass.
-	 * https://developer.apple.com/documentation/walletpasses/get-the-list-of-updatable-passes
-	 */
-	updatablePasses?(
-		deviceLibraryIdentifier: string,
-		passesUpdatedSince: Date | undefined
-	): Promise<
-		{
-			/** A pass the device is registered for. */
-			serialNumber: string;
-			/** When its content last changed, as `load` reports it. */
-			updatedAt: Date;
-		}[]
-	>;
+  /**
+   * Save a registration, replacing the push token if the pair exists.
+   * Resolve `true` when the pair is new, `false` when it already existed.
+   */
+  add(registration: PassRegistration): Promise<boolean>;
+  /** Every device registered for a pass. */
+  devices(
+    serialNumber: string
+  ): Promise<Omit<PassRegistration, "serialNumber">[]>;
+  /** Delete a registration. Deleting a missing pair is not an error. */
+  remove(deviceLibraryIdentifier: string, serialNumber: string): Promise<void>;
+  /** Every pass a device is registered for. */
+  serialNumbers(deviceLibraryIdentifier: string): Promise<string[]>;
+  /**
+   * Optional fast path for Apple's "Get the List of Updatable Passes", which
+   * devices call to learn what changed: the passes a device is registered for,
+   * each with the `updatedAt` that `load` would return for it. You may leave
+   * out passes not updated after `passesUpdatedSince` (absent on a device's
+   * first ask) and passes your app no longer has.
+   *
+   * Without it, passlet calls `serialNumbers` and then `load` for every pass.
+   * https://developer.apple.com/documentation/walletpasses/get-the-list-of-updatable-passes
+   */
+  updatablePasses?(
+    deviceLibraryIdentifier: string,
+    passesUpdatedSince: Date | undefined
+  ): Promise<
+    {
+      /** A pass the device is registered for. */
+      serialNumber: string;
+      /** When its content last changed, as `load` reports it. */
+      updatedAt: Date;
+    }[]
+  >;
 }
 
 /**
@@ -202,41 +202,41 @@ export interface PassRegistrations {
  * download updates, plus the push notifications that tell them to.
  */
 export interface AppleWebService {
-	/**
-	 * Called with any error thrown while answering a device, such as from
-	 * your storage, `load`, or rendering, before the device gets a bare 500.
-	 * Errors it throws are ignored.
-	 */
-	onError?: (error: unknown, request: Request) => void;
-	/** Messages devices report to `/v1/log`, usually errors with your service. */
-	onLog?: (messages: string[]) => void;
-	/**
-	 * Certificate and key for APNs. Default: `signerCert` and `signerKey`.
-	 * Required with an external `signer`, because APNs needs the private key
-	 * itself for its TLS connection.
-	 */
-	push?: {
-		/** PEM-encoded Pass Type ID certificate. */
-		cert: string;
-		/** PEM-encoded private key of `cert`. */
-		key: string;
-	};
-	/** Storage for device registrations. */
-	registrations: PassRegistrations;
-	/**
-	 * Secret that derives each pass's own authentication token. At least 32
-	 * characters; generate one with `openssl rand -base64 32`.
-	 *
-	 * Keep it for as long as issued passes exist: Apple forbids changing a
-	 * pass's token, so changing or losing the secret stops those passes from
-	 * updating. It is separate from the signing key because Pass Type ID
-	 * certificates are renewed yearly.
-	 */
-	secret: string;
-	/**
-	 * Public URL where `wallet.handler` is mounted. Written into every Apple
-	 * pass as `webServiceURL`, so it must stay stable for as long as those
-	 * passes exist. Apple requires HTTPS outside development.
-	 */
-	url: string;
+  /**
+   * Called with any error thrown while answering a device, such as from
+   * your storage, `load`, or rendering, before the device gets a bare 500.
+   * Errors it throws are ignored.
+   */
+  onError?: (error: unknown, request: Request) => void;
+  /** Messages devices report to `/v1/log`, usually errors with your service. */
+  onLog?: (messages: string[]) => void;
+  /**
+   * Certificate and key for APNs. Default: `signerCert` and `signerKey`.
+   * Required with an external `signer`, because APNs needs the private key
+   * itself for its TLS connection.
+   */
+  push?: {
+    /** PEM-encoded Pass Type ID certificate. */
+    cert: string;
+    /** PEM-encoded private key of `cert`. */
+    key: string;
+  };
+  /** Storage for device registrations. */
+  registrations: PassRegistrations;
+  /**
+   * Secret that derives each pass's own authentication token. At least 32
+   * characters; generate one with `openssl rand -base64 32`.
+   *
+   * Keep it for as long as issued passes exist: Apple forbids changing a
+   * pass's token, so changing or losing the secret stops those passes from
+   * updating. It is separate from the signing key because Pass Type ID
+   * certificates are renewed yearly.
+   */
+  secret: string;
+  /**
+   * Public URL where `wallet.handler` is mounted. Written into every Apple
+   * pass as `webServiceURL`, so it must stay stable for as long as those
+   * passes exist. Apple requires HTTPS outside development.
+   */
+  url: string;
 }

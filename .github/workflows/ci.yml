@@ -21,23 +21,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: pnpm
+          bun-version: "1.5.0"
 
-      - run: pnpm install --frozen-lockfile
-
-      - name: Lint
-        run: pnpm check
+      - run: bun install --frozen-lockfile
 
       - name: Type check
-        run: pnpm check-types
+        run: bun run check-types
+
+      - name: Lint and format
+        run: bun run check
 
       - name: Check generated docs
-        run: pnpm -F passlet check-docs
+        run: bun --filter passlet check-docs
 
   test:
     name: Test (Node ${{ matrix.node }})
@@ -51,25 +48,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
 
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
 
-      # passlet, its workspace dependencies and the root; skips the site.
-      - run: pnpm install --frozen-lockfile --filter passlet...
+      - run: bun install --frozen-lockfile
 
-      - name: Test
-        run: pnpm -F passlet test
+      - name: Test on Node ${{ matrix.node }}
+        working-directory: packages/passlet
+        run: node ./node_modules/.bin/vitest run --project unit --project integration
 
       # ESM-only build: CommonJS apps load it with require(esm), unflagged
       # from the `engines` floors on. Fails on a top-level await or a missed floor.
       - name: require() the build
         working-directory: packages/passlet
         run: |
-          pnpm build
+          bun run build
           node -e "if (typeof require('./dist/index.js').Wallet !== 'function') process.exit(1)"
 
   package:
@@ -78,34 +76,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
 
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
 
-      - run: pnpm install --frozen-lockfile --filter passlet...
+      - run: bun install --frozen-lockfile
 
       - name: Build
-        run: pnpm -F passlet build
+        run: bun --filter passlet build
 
       - name: Check bundle size
-        run: pnpm -F passlet check-size
+        run: bun --filter passlet check-size
 
-      # attw's --pack only runs npm pack, so check the tarball pnpm publishes:
-      # https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/main/packages/cli#pack
       - name: Pack
         working-directory: packages/passlet
-        run: pnpm pack --out "$RUNNER_TEMP/passlet.tgz"
+        run: bun pm pack --filename "$RUNNER_TEMP/passlet.tgz"
 
       - name: Lint package
-        run: pnpm dlx publint --strict "$RUNNER_TEMP/passlet.tgz"
+        run: bunx publint --strict "$RUNNER_TEMP/passlet.tgz"
 
       # ESM only: CommonJS consumers load it through require(esm), which attw's
       # node16-cjs check doesn't model.
       - name: Check published types
-        run: pnpm dlx @arethetypeswrong/cli --profile esm-only "$RUNNER_TEMP/passlet.tgz"
+        run: bunx @arethetypeswrong/cli --profile esm-only "$RUNNER_TEMP/passlet.tgz"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -142,4 +139,3 @@ jobs:
       - name: Type check
         working-directory: examples/${{ matrix.example }}
         run: npx tsc --noEmit
-

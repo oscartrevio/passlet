@@ -17,26 +17,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: pnpm
+          bun-version: "1.5.0"
 
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       - name: Refresh Google Wallet discovery document
-        run: pnpm -F passlet update-google-schema
+        run: bun --filter passlet update-google-schema
 
       - name: Run unit and integration tests against fresh schema
-        run: pnpm -F passlet test
+        run: bun --filter passlet test
 
       - name: Report schema changes
         run: |
           if git diff --quiet packages/passlet/test/support/google-discovery.json; then
             echo "Google Wallet discovery schema matches pinned fixture."
           else
-            echo "::warning::Google Wallet discovery document updated upstream. Run 'pnpm -F passlet update-google-schema' to refresh."
+            echo "::warning::Google Wallet discovery document updated upstream. Run 'bun --filter passlet update-google-schema' to refresh."
             git diff --stat packages/passlet/test/support/google-discovery.json
           fi

@@ -6,13 +6,13 @@ type FieldArg = string | FieldOptions;
 
 type FieldBuilder = (key: string, label: string, arg?: FieldArg) => FieldDef;
 
-function slot(slot: FieldDef["slot"]): FieldBuilder {
-	return (key, label, arg) => ({
-		slot,
-		key,
-		label,
-		...(typeof arg === "string" ? { value: arg } : arg),
-	});
+function slot(slotName: FieldDef["slot"]): FieldBuilder {
+  return (key, label, arg) => ({
+    slot: slotName,
+    key,
+    label,
+    ...(typeof arg === "string" ? { value: arg } : arg),
+  });
 }
 
 /**
@@ -23,59 +23,61 @@ function slot(slot: FieldDef["slot"]): FieldBuilder {
  * {@link FieldDef} options object for formatting, alignment, and more.
  *
  * @example
+ * ```ts
  * fields: [
  *   field.primary("points", "Points", "1 250"),
  *   field.secondary("tier", "Tier", "Gold"),
  *   field.back("terms", "Terms", { value: "No refunds." }),
  * ]
+ * ```
  */
 export const field = {
-	/**
-	 * Top-right corner of the pass. Space is limited — use at most one field.
-	 *
-	 * Apple → `headerFields`. Google → `textModulesData`.
-	 */
-	header: slot("header"),
-	/**
-	 * Large, prominent area below the logo.
-	 *
-	 * Apple → `primaryFields`. Google → `subheader` (label) + `header` (value).
-	 * On boarding passes, Apple renders a transit icon between the two primary fields,
-	 * so place departure on the left and arrival on the right.
-	 */
-	primary: slot("primary"),
-	/**
-	 * Row below the primary area.
-	 *
-	 * Apple → `secondaryFields`. Google → `textModulesData`.
-	 */
-	secondary: slot("secondary"),
-	/**
-	 * Row below secondary. Supports two rows — pass `{ row: 0 }` or `{ row: 1 }` to assign.
-	 *
-	 * Apple → `auxiliaryFields`. Google → `textModulesData`.
-	 */
-	auxiliary: slot("auxiliary"),
-	/**
-	 * Back of the pass — visible only when the user flips it over.
-	 * Good for terms, redemption instructions, or contact info.
-	 *
-	 * Apple → `backFields`. Google → `textModulesData`.
-	 */
-	back: slot("back"),
-	/**
-	 * Footer of a poster generic pass face (up to 2 fields, iOS 27+).
-	 *
-	 * Apple → `footerFields` (in `posterGeneric`). Google → `textModulesData`.
-	 */
-	footer: slot("footer"),
-	/**
-	 * Additional Info section below a poster pass (poster event tickets on
-	 * iOS 18+ and poster generic passes on iOS 27+).
-	 *
-	 * Apple → `additionalInfoFields`. Google → `textModulesData`.
-	 */
-	additionalInfo: slot("additionalInfo"),
+  /**
+   * Top-right corner of the pass. Space is limited — use at most one field.
+   *
+   * Apple → `headerFields`. Google → `textModulesData`.
+   */
+  header: slot("header"),
+  /**
+   * Large, prominent area below the logo.
+   *
+   * Apple → `primaryFields`. Google → `subheader` (label) + `header` (value).
+   * On boarding passes, Apple renders a transit icon between the two primary fields,
+   * so place departure on the left and arrival on the right.
+   */
+  primary: slot("primary"),
+  /**
+   * Row below the primary area.
+   *
+   * Apple → `secondaryFields`. Google → `textModulesData`.
+   */
+  secondary: slot("secondary"),
+  /**
+   * Row below secondary. Supports two rows — pass `{ row: 0 }` or `{ row: 1 }` to assign.
+   *
+   * Apple → `auxiliaryFields`. Google → `textModulesData`.
+   */
+  auxiliary: slot("auxiliary"),
+  /**
+   * Back of the pass — visible only when the user flips it over.
+   * Good for terms, redemption instructions, or contact info.
+   *
+   * Apple → `backFields`. Google → `textModulesData`.
+   */
+  back: slot("back"),
+  /**
+   * Footer of a poster generic pass face (up to 2 fields, iOS 27+).
+   *
+   * Apple → `footerFields` (in `posterGeneric`). Google → `textModulesData`.
+   */
+  footer: slot("footer"),
+  /**
+   * Additional Info section below a poster pass (poster event tickets on
+   * iOS 18+ and poster generic passes on iOS 27+).
+   *
+   * Apple → `additionalInfoFields`. Google → `textModulesData`.
+   */
+  additionalInfo: slot("additionalInfo"),
 };
 
 /** Recipient values by field key, as `content.values` carries them. */
@@ -88,21 +90,19 @@ type FieldValues = Readonly<Record<string, string | null>>;
  * pass.strings keys must match the pass.json text byte for byte.
  */
 export function fieldValue(
-	field: FieldDef,
-	values: FieldValues
+  def: FieldDef,
+  values: FieldValues
 ): string | undefined {
-	const value = Object.hasOwn(values, field.key)
-		? values[field.key]
-		: field.value;
-	return value ?? undefined;
+  const value = Object.hasOwn(values, def.key) ? values[def.key] : def.value;
+  return value ?? undefined;
 }
 
 /** {@link fieldValue} of the template field keyed `key`, if there is one. */
 export function fieldValueByKey(
-	fields: readonly FieldDef[],
-	values: FieldValues,
-	key: string
+  fields: readonly FieldDef[],
+  values: FieldValues,
+  key: string
 ): string | undefined {
-	const field = fields.find((f) => f.key === key);
-	return field && fieldValue(field, values);
+  const matched = fields.find((f) => f.key === key);
+  return matched && fieldValue(matched, values);
 }

@@ -20,12 +20,8 @@ Construct one `Wallet` at startup and reuse it across requests. Define a templat
 
 ```ts
 import { readFile } from "node:fs/promises";
-import {
-  APPLE_PASS_CONTENT_TYPE,
-  field,
-  googleSaveUrl,
-  Wallet,
-} from "passlet";
+
+import { APPLE_PASS_CONTENT_TYPE, field, googleSaveUrl, Wallet } from "passlet";
 
 const wallet = new Wallet({
   apple: {

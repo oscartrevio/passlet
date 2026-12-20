@@ -21,6 +21,7 @@ Use `wallet.loyalty`, `wallet.eventTicket`, `wallet.boardingPass`, `wallet.coupo
 
 ```ts
 import { readFile } from "node:fs/promises";
+
 import { field } from "passlet";
 
 const pass = wallet.eventTicket({

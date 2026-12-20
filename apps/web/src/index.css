@@ -1,59 +1,59 @@
 @import "@passlet/ui/globals.css";
 
 @theme inline {
-	--font-sans: var(--font-open-runde);
+  --font-sans: var(--font-open-runde);
 }
 
 @layer base {
-	html {
-		scrollbar-gutter: stable;
-		/* No rubber-band bounce at the page edges with a mouse or trackpad.
+  html {
+    scrollbar-gutter: stable;
+    /* No rubber-band bounce at the page edges with a mouse or trackpad.
 		   (pointer: fine) tests the primary input, so touch devices, including
 		   phones, keep pull-to-refresh.
 		   https://developer.mozilla.org/en-US/docs/Web/CSS/@media/pointer */
-		@media (pointer: fine) {
-			overscroll-behavior: none;
-		}
-	}
-	body {
-		@apply bg-background text-foreground font-sans;
-	}
+    @media (pointer: fine) {
+      overscroll-behavior: none;
+    }
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
 }
 
 @utility border-overlay {
-	outline: 1px solid rgba(0, 0, 0, 0.1);
-	outline-offset: -1px;
+  outline: 1px solid rgba(0, 0, 0, 0.1);
+  outline-offset: -1px;
 }
 
 /* The transparent border is invisible until forced-colors mode drops the
    box-shadow, where it becomes the surface's only edge. */
 @utility border-shadow {
-	border: 1px solid transparent;
-	box-shadow:
-		0px 0px 0px 1px rgba(0, 0, 0, 0.06),
-		0px 1px 2px -1px rgba(0, 0, 0, 0.06),
-		0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+  border: 1px solid transparent;
+  box-shadow:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.06),
+    0px 1px 2px -1px rgba(0, 0, 0, 0.06),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.04);
 }
 
 @utility hover-border-shadow {
-	box-shadow:
-		0px 0px 0px 1px rgba(0, 0, 0, 0.08),
-		0px 1px 2px -1px rgba(0, 0, 0, 0.08),
-		0px 2px 4px 0px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0px 0px 0px 1px rgba(0, 0, 0, 0.08),
+    0px 1px 2px -1px rgba(0, 0, 0, 0.08),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.06);
 }
 
 /* border-shadow's soft layers without its 1px ring, for surfaces that already
    draw their own edge with border-overlay (the ring would double the line). */
 @utility soft-shadow {
-	box-shadow:
-		0px 1px 2px -1px rgba(0, 0, 0, 0.06),
-		0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+  box-shadow:
+    0px 1px 2px -1px rgba(0, 0, 0, 0.06),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.04);
 }
 
 @utility hover-soft-shadow {
-	box-shadow:
-		0px 1px 2px -1px rgba(0, 0, 0, 0.08),
-		0px 2px 4px 0px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0px 1px 2px -1px rgba(0, 0, 0, 0.08),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.06);
 }
 
 /* Letters pressed into the pass. The glyphs are filled with a darker tone,
@@ -62,29 +62,29 @@
    layers are a close light lip and a faint wide glow below each letter, the
    same close-plus-wide layering border-shadow uses. */
 @utility pass-letterpress {
-	color: transparent;
-	text-shadow:
-		0 1px 1px color-mix(in oklab, var(--pass-bg), black 6%),
-		0 1.5px 1px rgb(255 255 255 / 0.2),
-		0 2px 3px rgb(255 255 255 / 0.06);
-	background-color: color-mix(in oklab, var(--pass-bg), black 26%);
-	background-clip: text;
+  color: transparent;
+  text-shadow:
+    0 1px 1px color-mix(in oklab, var(--pass-bg), black 6%),
+    0 1.5px 1px rgb(255 255 255 / 0.2),
+    0 2px 3px rgb(255 255 255 / 0.06);
+  background-color: color-mix(in oklab, var(--pass-bg), black 26%);
+  background-clip: text;
 }
 
 @keyframes wiggle {
-	0% {
-		transform: translateX(0);
-	}
-	25% {
-		transform: translateX(-4px);
-	}
-	50% {
-		transform: translateX(4px);
-	}
-	75% {
-		transform: translateX(-4px);
-	}
-	100% {
-		transform: translateX(0);
-	}
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-4px);
+  }
+  100% {
+    transform: translateX(0);
+  }
 }

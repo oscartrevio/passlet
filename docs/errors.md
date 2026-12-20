@@ -1,4 +1,4 @@
-<!-- Auto-generated from packages/passlet/src/errors.ts by pnpm -F passlet generate-docs. Do not edit by hand. -->
+<!-- Auto-generated from packages/passlet/src/errors.ts by bun --filter passlet generate-docs. Do not edit by hand. -->
 
 # Errors
 

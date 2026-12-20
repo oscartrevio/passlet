@@ -4,8 +4,7 @@
 
 ## Evidence
 
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
+- **Before:** <screenshot/output/failing test run> **After:** <screenshot/output/passing test run>
 
 ## Merge Danger
 
@@ -13,4 +12,4 @@
 
 **Blast Radius:** <one-word description>
 
-- [ ] Added a changeset (`pnpm changeset`) if this changes `packages/passlet`
+- [ ] Added a changeset (`bun run changeset`) if this changes `packages/passlet`

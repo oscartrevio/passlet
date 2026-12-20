@@ -58,7 +58,8 @@ await pass.sendMessage(serialNumber, {
 });
 ```
 
-  A later `wallet.update()` rewrites messages from `content.google.messages`, so persist sent messages there if you want them kept.
+A later `wallet.update()` rewrites messages from `content.google.messages`, so persist sent messages there if you want them kept.
+
 - **Publishing template changes (`pass.publish`):** `create()` creates missing Google classes but never overwrites an existing shared class. After changing template-level options, call `await pass.publish()` from a deploy script or admin task. It patches only the fields passlet owns, preserving out-of-band edits like a flight gate or terminal.
 - **Expiring a Google pass (`pass.expire`):** Google's API cannot delete passes; `await pass.expire(serialNumber)` moves the object to `EXPIRED` (and later `update()`/`create()` calls preserve that state). Throws `GOOGLE_NOT_CONFIGURED` without Google credentials.
 

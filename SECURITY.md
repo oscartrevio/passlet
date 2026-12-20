@@ -6,8 +6,7 @@ The latest major version of `passlet` receives security fixes. After a new major
 
 ## Reporting a Vulnerability
 
-Do not open a public issue. Report privately through GitHub Security Advisories:
-https://github.com/oscartrevio/passlet/security/advisories/new
+Do not open a public issue. Report privately through GitHub Security Advisories: https://github.com/oscartrevio/passlet/security/advisories/new
 
 Please include:
 

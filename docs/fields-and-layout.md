@@ -31,7 +31,7 @@ fields: [
     attributedValue: '<a href="https://example.com">Visit Coffee Club</a>',
     dataDetectorTypes: ["link"],
   }),
-]
+];
 ```
 
 At `create()` or `load()` time:

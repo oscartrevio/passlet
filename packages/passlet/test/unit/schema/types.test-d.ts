@@ -2,11 +2,12 @@
 // runs it. The checks themselves are typed against the parsed interfaces in
 // src/schema, so what remains to pin is how those types relate.
 import { expectTypeOf } from "vitest";
+
 import type {
-	BarcodeFormat,
-	GooglePassMessage,
-	PassContent,
-	TemplateConfig,
+  BarcodeFormat,
+  GooglePassMessage,
+  PassContent,
+  TemplateConfig,
 } from "../../../src/index";
 import { number, object, optional, string } from "../../../src/schema/check";
 import type { ParsedContent } from "../../../src/schema/content";
@@ -22,13 +23,13 @@ expectTypeOf<ParsedGooglePassMessage>().toExtend<GooglePassMessage>();
 // Defaults are applied, so their members are no longer optional.
 expectTypeOf<ParsedTemplate["fields"]>().not.toBeNullable();
 expectTypeOf<
-	Extract<ParsedTemplate, { type: "coupon" }>["redemptionChannel"]
+  Extract<ParsedTemplate, { type: "coupon" }>["redemptionChannel"]
 >().toEqualTypeOf<"online" | "instore" | "both">();
 expectTypeOf<
-	NonNullable<ParsedContent["barcode"]>["format"]
+  NonNullable<ParsedContent["barcode"]>["format"]
 >().toEqualTypeOf<BarcodeFormat>();
 expectTypeOf<ParsedGooglePassMessage["messageType"]>().toEqualTypeOf<
-	"TEXT" | "TEXT_AND_NOTIFY"
+  "TEXT" | "TEXT_AND_NOTIFY"
 >();
 
 // A check out of step with its interface does not compile.
