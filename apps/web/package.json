@@ -6,27 +6,27 @@
     "dev": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
-    "check-types": "next typegen && tsc --noEmit"
+    "check-types": "next typegen && bun check --no-script"
   },
   "dependencies": {
     "@passlet/ui": "workspace:*",
-    "@upstash/ratelimit": "^2.0.8",
-    "@upstash/redis": "^1.38.0",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
-    "@web-kits/audio": "^0.1.0",
+    "@web-kits/audio": "^0.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "motion": "^12.43.0",
-    "next": "^16.4.1",
+    "motion": "^15.0.3",
+    "next": "^16.5.3",
     "passlet": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20.19.43",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "^6.0.3"
+    "typescript": "catalog:"
   }
 }

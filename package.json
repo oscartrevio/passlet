@@ -1,10 +1,20 @@
 {
   "name": "passlet-workspace",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@types/react": "^19.3.4",
+      "@types/react-dom": "^19.3.0",
+      "react": "^19.3.1",
+      "react-dom": "^19.3.1",
+      "tailwindcss": "^4.3.5",
+      "typescript": "^7.1.2"
+    }
+  },
   "type": "module",
   "scripts": {
     "prepare": "lefthook install",
@@ -14,38 +24,41 @@
     "build": "turbo build",
     "check-types": "turbo check-types",
     "dev:web": "turbo -F web dev",
-    "check": "ultracite check",
-    "fix": "ultracite fix",
+    "check": "bun lint --no-script --max-warnings 0 && bun fmt --no-script --check",
+    "fix": "bun lint --no-script --fix && bun fmt --no-script",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "turbo build --filter=passlet && changeset publish"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.16",
-    "@changesets/cli": "^3.0.3",
-    "@commitlint/cli": "^21.2.1",
-    "@commitlint/config-conventional": "^21.2.0",
+    "@changesets/cli": "^3.2.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@interfere/landmines": "^0.4.0",
     "@passlet/config": "workspace:*",
+    "@shadcn/lint": "^0.2.5",
     "@types/node": "^20.19.43",
-    "lefthook": "^2.1.10",
-    "turbo": "^2.10.7",
-    "typescript": "^6.0.3",
-    "ultracite": "7.8.2"
+    "eslint-plugin-github": "^6.1.2",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-tsdoc": "^0.5.4",
+    "lefthook": "^2.3.3",
+    "oxlint-plugin-react-doctor": "^0.9.23",
+    "turbo": "^2.11.17",
+    "typescript": "catalog:",
+    "ultracite": "8.3.2"
+  },
+  "overrides": {
+    "esbuild": ">=0.28.1",
+    "minimatch": ">=11.0.8"
   },
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"
     ]
   },
-  "packageManager": "pnpm@10.33.0",
-  "pnpm": {
-    "overrides": {
-      "postcss@<8.5.18": ">=8.5.18",
-      "sharp@<0.35.0": ">=0.35.0",
-      "esbuild@>=0.27.3 <0.28.1": ">=0.28.1",
-      "cross-spawn@<7.1.1": "^7.1.1",
-      "launch-editor@<2.14.2": ">=2.14.2",
-      "zod@>=4.0.0 <4.6.6": ">=4.6.6"
-    }
-  }
+  "packageManager": "bun@1.5.0",
+  "trustedDependencies": [
+    "esbuild",
+    "lefthook"
+  ]
 }

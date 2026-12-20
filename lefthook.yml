@@ -2,21 +2,22 @@
 # https://github.com/evilmartians/lefthook
 
 pre-commit:
-  parallel: true
+  parallel: false
   skip:
     - merge
     - rebase
   jobs:
-    # `pnpm fix` is `pnpm check` (what CI runs) plus safe fixes.
+    # `bun lint --staged --fix` and `bun fmt --staged` operate directly on staged
+    # files and re-stage any fixes cleanly.
     - name: lint
-      glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,css}"
-      run: pnpm fix {staged_files}
-      stage_fixed: true
+      run: bun lint --no-script --staged --fix
+    - name: format
+      run: bun fmt --no-script --staged
 
 commit-msg:
   jobs:
     - name: commitlint
-      run: pnpm commitlint --edit {1}
+      run: bun x commitlint --edit {1}
 
 pre-push:
   parallel: true
@@ -25,6 +26,6 @@ pre-push:
     - rebase
   jobs:
     - name: check-types
-      run: pnpm check-types
+      run: bun run check-types
     - name: test
-      run: pnpm turbo test
+      run: bun x turbo test

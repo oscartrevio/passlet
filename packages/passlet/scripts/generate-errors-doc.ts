@@ -2,35 +2,36 @@
 // catalog never drifts from packages/passlet/src/errors.ts.
 // Run with `--check` in CI to fail on drift.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { WALLET_ERROR_CODES } from "../src/errors.ts";
 
 const OUTPUT = fileURLToPath(
-	new URL("../../../docs/errors.md", import.meta.url)
+  new URL("../../../docs/errors.md", import.meta.url)
 );
 const checkOnly = process.argv.includes("--check");
 
 function render(): string {
-	const entries = Object.entries(WALLET_ERROR_CODES);
-	const rows = entries
-		.map(
-			([code, def]) => `| \`${code}\` | \`${def.status}\` | ${def.message} |`
-		)
-		.join("\n");
+  const entries = Object.entries(WALLET_ERROR_CODES);
+  const rows = entries
+    .map(
+      ([code, def]) => `| \`${code}\` | \`${def.status}\` | ${def.message} |`
+    )
+    .join("\n");
 
-	const sections = entries
-		.map(
-			([code, def]) => `### \`${code}\`
+  const sections = entries
+    .map(
+      ([code, def]) => `### \`${code}\`
 
 - **Default status:** \`${def.status}\`
 - **Message:** ${def.message}
 - **Why:** ${def.why}
 - **Fix:** ${def.fix}`
-		)
-		.join("\n\n");
+    )
+    .join("\n\n");
 
-	return `<!-- Auto-generated from packages/passlet/src/errors.ts by pnpm -F passlet generate-docs. Do not edit by hand. -->
+  return `<!-- Auto-generated from packages/passlet/src/errors.ts by bun --filter passlet generate-docs. Do not edit by hand. -->
 
 # Errors
 
@@ -73,24 +74,24 @@ ${sections}
 const next = render();
 
 if (checkOnly) {
-	let current = "";
-	try {
-		current = readFileSync(OUTPUT, "utf8");
-	} catch {
-		// Missing file counts as drift.
-	}
-	if (current === next) {
-		process.stdout.write("✓ docs/errors.md is up to date\n");
-	} else {
-		process.stderr.write(
-			"docs/errors.md is out of date with packages/passlet/src/errors.ts.\nRun: pnpm -F passlet generate-docs\n"
-		);
-		process.exitCode = 1;
-	}
+  let current = "";
+  try {
+    current = readFileSync(OUTPUT, "utf-8");
+  } catch {
+    // Missing file counts as drift.
+  }
+  if (current === next) {
+    process.stdout.write("✓ docs/errors.md is up to date\n");
+  } else {
+    process.stderr.write(
+      "docs/errors.md is out of date with packages/passlet/src/errors.ts.\nRun: bun --filter passlet generate-docs\n"
+    );
+    process.exitCode = 1;
+  }
 } else {
-	mkdirSync(dirname(OUTPUT), { recursive: true });
-	writeFileSync(OUTPUT, next, "utf8");
-	process.stdout.write(
-		`Wrote ${OUTPUT} (${Object.keys(WALLET_ERROR_CODES).length} error codes)\n`
-	);
+  mkdirSync(path.dirname(OUTPUT), { recursive: true });
+  writeFileSync(OUTPUT, next, "utf-8");
+  process.stdout.write(
+    `Wrote ${OUTPUT} (${Object.keys(WALLET_ERROR_CODES).length} error codes)\n`
+  );
 }
