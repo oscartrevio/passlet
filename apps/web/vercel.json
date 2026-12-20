@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "bunx bun@1.5.0 install --frozen-lockfile",
+  "buildCommand": "bunx bun@1.5.0 --filter passlet build && bunx bun@1.5.0 run build"
+}
