@@ -1,3 +1,5 @@
+import type { X509Certificate } from "node:crypto";
+
 import type {
   BarcodeFormat,
   DataDetectorType,
@@ -5,6 +7,24 @@ import type {
   NumberStyle,
   TextAlignment,
 } from "../schema/parts";
+
+/**
+ * Reads an attribute from `X509Certificate.subject`, which Node formats as one
+ * `SHORTNAME=value` per line. Apple puts the Pass Type ID in `UID` and the
+ * Team ID in `OU`.
+ */
+export function subjectAttribute(
+  cert: X509Certificate,
+  name: "OU" | "UID"
+): string | undefined {
+  const prefix = `${name}=`;
+  for (const line of cert.subject.split("\n")) {
+    if (line.startsWith(prefix)) {
+      return line.slice(prefix.length);
+    }
+  }
+  return undefined;
+}
 
 // Apple colors are "rgb(r, g, b)" strings, not hex.
 export function hexToRgb(hex: string): string {
