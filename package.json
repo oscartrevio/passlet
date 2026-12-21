@@ -25,7 +25,7 @@
     "check": "bun lint --no-script --max-warnings 0 && bun fmt --no-script --check",
     "fix": "bun lint --no-script --fix && bun fmt --no-script",
     "changeset": "changeset",
-    "version": "changeset version",
+    "version": "changeset version && bun fmt --no-script packages/passlet/CHANGELOG.md packages/passlet/package.json",
     "release": "turbo build --filter=passlet && changeset publish"
   },
   "devDependencies": {
