@@ -203,6 +203,15 @@ describe("passlet/inspect and passlet/testing", () => {
       code: "PASS_CONFIG_INVALID",
     });
     expect(bad.ok ? 0 : bad.issues.length).toBeGreaterThanOrEqual(2);
+
+    const badContent = validateTemplateInput(
+      { type: "generic", id: "ok", name: "OK" },
+      ""
+    );
+    expect(badContent).toMatchObject({
+      ok: false,
+      code: "CREATE_CONFIG_INVALID",
+    });
   });
 
   it("createMemoryRegistrations tracks Apple device registrations", async () => {

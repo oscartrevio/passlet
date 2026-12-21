@@ -11,8 +11,6 @@ import {
   validateTemplateInput,
 } from "./inspect";
 import type { InspectedGoogleJwt, InspectedPkpass } from "./inspect";
-import type { PassContent } from "./schema/content";
-import type { TemplateConfig } from "./schema/template";
 
 interface DoctorCheck {
   detail: string;
@@ -235,13 +233,7 @@ function cmdValidate(
   const parsedContent: unknown = contentFile
     ? JSON.parse(readFileSync(path.resolve(contentFile), "utf-8"))
     : undefined;
-  // SAFETY: `validateTemplateInput` runs passlet's full runtime schema validator on untrusted JSON.
-  const result = validateTemplateInput(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated immediately by validateTemplateInput
-    parsedTemplate as TemplateConfig,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated immediately by validateTemplateInput
-    parsedContent as PassContent | undefined
-  );
+  const result = validateTemplateInput(parsedTemplate, parsedContent);
   if (asJson) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else if (result.ok) {

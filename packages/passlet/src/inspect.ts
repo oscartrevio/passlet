@@ -3,10 +3,10 @@ import { crc32, inflateRawSync } from "node:zlib";
 
 import { WalletError } from "./errors";
 import type { WalletValidationIssue } from "./errors";
-import { parseContent } from "./schema/content";
-import type { ParsedContent, PassContent } from "./schema/content";
-import { parseTemplate } from "./schema/template";
-import type { ParsedTemplate, TemplateConfig } from "./schema/template";
+import { parseUnknownContent } from "./schema/content";
+import type { ParsedContent } from "./schema/content";
+import { parseUnknownTemplate } from "./schema/template";
+import type { ParsedTemplate } from "./schema/template";
 
 /** Severity of one inspection finding. */
 export type InspectSeverity = "error" | "warning";
@@ -879,12 +879,13 @@ export type TemplateValidationResult =
  * Useful for AI agents, CI checks, and dry-run previews.
  */
 export function validateTemplateInput(
-  template: TemplateConfig,
-  content?: PassContent
+  template: unknown,
+  content?: unknown
 ): TemplateValidationResult {
   try {
-    const parsedTemplate = parseTemplate(template);
-    const parsedContent = content ? parseContent(content) : undefined;
+    const parsedTemplate = parseUnknownTemplate(template);
+    const parsedContent =
+      content === undefined ? undefined : parseUnknownContent(content);
     return { ok: true, template: parsedTemplate, content: parsedContent };
   } catch (error) {
     if (error instanceof WalletError) {

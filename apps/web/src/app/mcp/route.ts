@@ -1,4 +1,3 @@
-import type { PassContent, TemplateConfig } from "passlet";
 import { WALLET_ERROR_CODES } from "passlet";
 import { inspectGoogleJwt, validateTemplateInput } from "passlet/inspect";
 
@@ -228,14 +227,7 @@ async function handleToolCall(
       };
     }
     case "validate_template": {
-      // SAFETY: `validateTemplateInput` runs passlet's full runtime schema
-      // validator on untrusted input and returns structured validation issues.
-      const result = validateTemplateInput(
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- runtime validated inside validateTemplateInput
-        args.template as TemplateConfig,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- runtime validated inside validateTemplateInput
-        args.content as PassContent | undefined
-      );
+      const result = validateTemplateInput(args.template, args.content);
       return {
         isError: !result.ok,
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],

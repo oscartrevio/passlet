@@ -332,10 +332,19 @@ const template: Check<ParsedTemplate> = variant<ParsedTemplate>({
 });
 
 /**
+ * Validates untrusted input as a template, with every default applied.
+ *
+ * @throws `WalletError` (`PASS_CONFIG_INVALID`) listing every issue.
+ */
+export function parseUnknownTemplate(config: unknown): ParsedTemplate {
+  return validate(template, config, "PASS_CONFIG_INVALID", "template");
+}
+
+/**
  * The template as validated, with every default applied.
  *
  * @throws `WalletError` (`PASS_CONFIG_INVALID`) listing every issue.
  */
 export function parseTemplate(config: TemplateConfig): ParsedTemplate {
-  return validate(template, config, "PASS_CONFIG_INVALID", "template");
+  return parseUnknownTemplate(config);
 }

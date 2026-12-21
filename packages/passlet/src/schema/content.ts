@@ -90,10 +90,19 @@ const content = object<ParsedContent>({
 });
 
 /**
+ * Validates untrusted input as recipient content, with every default applied.
+ *
+ * @throws `WalletError` (`CREATE_CONFIG_INVALID`) listing every issue.
+ */
+export function parseUnknownContent(input: unknown): ParsedContent {
+  return validate(content, input, "CREATE_CONFIG_INVALID", "content");
+}
+
+/**
  * The content as validated, with every default applied.
  *
  * @throws `WalletError` (`CREATE_CONFIG_INVALID`) listing every issue.
  */
 export function parseContent(input: PassContent): ParsedContent {
-  return validate(content, input, "CREATE_CONFIG_INVALID", "content");
+  return parseUnknownContent(input);
 }
