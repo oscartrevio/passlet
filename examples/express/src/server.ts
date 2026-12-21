@@ -101,7 +101,7 @@ app.get("/passes/:serial/google", async (req, res) => {
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
 	if (error instanceof WalletError) {
 		console.error(error.code, error.message);
-		res.status(500).send(`Pass generation failed: ${error.code}`);
+		res.status(error.status || 500).send(`Pass generation failed: ${error.code}`);
 		return;
 	}
 	console.error(error);

@@ -33,7 +33,7 @@ export async function GET(
 		if (error instanceof WalletError) {
 			console.error(error.code, error.message);
 			return new Response(`Pass generation failed: ${error.code}`, {
-				status: 500,
+				status: error.status || 500,
 			});
 		}
 		throw error;

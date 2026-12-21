@@ -42,7 +42,7 @@ const wallet = new Wallet({
   - Hono: `app.all("/api/wallet/*", (c) => wallet.handler(c.req.raw))`.
 - **Notifications:** Apple displays a lock-screen alert only for fields whose `changeMessage` contains `"%@"`.
 - **APNs connection:** create one `Wallet` per process and reuse it so `update()` reuses a single HTTP/2 APNs connection (closes automatically after 1 hour idle and never keeps the process alive).
-- **Voiding an Apple pass:** return `apple: { voided: true }` from `load()` and call `wallet.update(serialNumber)`.
+- **Voiding an Apple pass:** return `content: { ...content, apple: { voided: true } }` from `load()` (as `LoadedPass.content`) and call `wallet.update(serialNumber)`.
 
 ## Google Wallet updates
 

@@ -77,8 +77,8 @@ export class PassTemplate {
    * through the Wallet REST API.
    *
    * Apple has no such call. Apple passes expire on their own at
-   * `expiresAt`; to void one, return `apple: { voided: true }` from `load`
-   * and call `wallet.update()`.
+   * `expiresAt`; to void one, return `content: { ...content, apple: { voided: true } }`
+   * from `load` and call `wallet.update()`.
    *
    * @throws `WalletError` (`GOOGLE_NOT_CONFIGURED`) without Google credentials,
    * `CREATE_CONFIG_INVALID` for a serial number Google cannot use, or the
