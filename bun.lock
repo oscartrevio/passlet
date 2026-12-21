@@ -9,7 +9,6 @@
         "@commitlint/cli": "^21.3.0",
         "@commitlint/config-conventional": "^21.3.0",
         "@interfere/landmines": "^0.4.0",
-        "@passlet/config": "workspace:*",
         "@shadcn/lint": "^0.2.5",
         "@types/node": "^20.19.43",
         "eslint-plugin-github": "^6.1.2",
@@ -26,30 +25,31 @@
       "name": "web",
       "version": "0.1.0",
       "dependencies": {
-        "@passlet/ui": "workspace:*",
+        "@base-ui/react": "^1.10.0",
+        "@radix-ui/colors": "^3.0.0",
         "@upstash/ratelimit": "^2.2.4",
         "@upstash/redis": "^1.41.1",
         "@vercel/analytics": "^2.0.1",
         "@web-kits/audio": "^0.2.0",
         "babel-plugin-react-compiler": "^1.0.0",
+        "clsx": "^2.1.1",
         "motion": "^15.0.3",
         "next": "^16.5.3",
         "passlet": "workspace:*",
+        "qrcode": "^1.5.4",
         "react": "catalog:",
         "react-dom": "catalog:",
+        "tailwind-merge": "^3.7.3",
       },
       "devDependencies": {
         "@tailwindcss/postcss": "^4.3.5",
         "@types/node": "^20.19.43",
+        "@types/qrcode": "^1.5.6",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "tailwindcss": "catalog:",
         "typescript": "catalog:",
       },
-    },
-    "packages/config": {
-      "name": "@passlet/config",
-      "version": "0.0.0",
     },
     "packages/passlet": {
       "name": "passlet",
@@ -58,31 +58,10 @@
         "passlet": "./dist/cli.js",
       },
       "devDependencies": {
-        "@passlet/config": "workspace:*",
         "jszip": "^3.10.2",
         "typescript": "catalog:",
         "vite": "^8.4.4",
         "vitest": "^4.1.11",
-      },
-    },
-    "packages/ui": {
-      "name": "@passlet/ui",
-      "version": "0.0.0",
-      "dependencies": {
-        "@base-ui/react": "^1.10.0",
-        "@radix-ui/colors": "^3.0.0",
-        "clsx": "^2.1.1",
-        "qrcode": "^1.5.4",
-        "react": "catalog:",
-        "tailwind-merge": "^3.7.3",
-      },
-      "devDependencies": {
-        "@passlet/config": "workspace:*",
-        "@types/qrcode": "^1.5.6",
-        "@types/react": "catalog:",
-        "@types/react-dom": "catalog:",
-        "tailwindcss": "catalog:",
-        "typescript": "catalog:",
       },
     },
   },
@@ -485,10 +464,6 @@
     "@oxlint/binding-win32-x64-msvc": ["@oxlint/binding-win32-x64-msvc@1.98.0", "", { "os": "win32", "cpu": "x64" }, "sha512-kWNPpX2Nw06c4QrxmGVW6tv2a0oIw0DcoBjLXF6JFTDMdPjAuCCDgMUSzOGnXVJ5GviZvONUe+5igZDnIIZqkg=="],
 
     "@oxlint/plugins": ["@oxlint/plugins@1.81.0", "", {}, "sha512-HhD8kd3r6XpelZkhxhRty/po8V6yK1VV63Eq4kSsOS2IoHUywG3DV2EX+z/ZHw46aLI74Y6aA604NRiAqLKW9w=="],
-
-    "@passlet/config": ["@passlet/config@workspace:packages/config"],
-
-    "@passlet/ui": ["@passlet/ui@workspace:packages/ui"],
 
     "@pkgr/core": ["@pkgr/core@0.3.6", "", {}, "sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA=="],
 

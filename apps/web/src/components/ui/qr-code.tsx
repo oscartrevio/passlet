@@ -1,6 +1,7 @@
-import { cn } from "@passlet/ui/lib/utils";
 import QR from "qrcode";
 import type { HTMLAttributes } from "react";
+
+import { cn } from "@/lib/utils";
 
 interface QRCodeProps extends HTMLAttributes<HTMLDivElement> {
   background: string;

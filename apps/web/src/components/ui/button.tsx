@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { cn } from "@passlet/ui/lib/utils";
+
+import { cn } from "@/lib/utils";
 
 function Button({ className, ...props }: ButtonPrimitive.Props) {
   return (

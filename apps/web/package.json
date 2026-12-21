@@ -9,21 +9,26 @@
     "check-types": "next typegen && bun check --no-script"
   },
   "dependencies": {
-    "@passlet/ui": "workspace:*",
+    "@base-ui/react": "^1.10.0",
+    "@radix-ui/colors": "^3.0.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
     "@web-kits/audio": "^0.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
+    "clsx": "^2.1.1",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "passlet": "workspace:*",
+    "qrcode": "^1.5.4",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20.19.43",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "tailwindcss": "catalog:",

@@ -1,7 +1,8 @@
 "use client";
 
 import { Separator as SeparatorPrimitive } from "@base-ui/react/separator";
-import { cn } from "@passlet/ui/lib/utils";
+
+import { cn } from "@/lib/utils";
 
 function Separator({
   className,

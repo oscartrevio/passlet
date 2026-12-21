@@ -9,6 +9,6 @@ export default {
   ],
   sortTailwindcss: {
     ...ultracite.sortTailwindcss,
-    stylesheet: "./packages/ui/src/styles/globals.css",
+    stylesheet: "./apps/web/src/index.css",
   },
 };

@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@passlet/ui/lib/utils";
 import { domAnimation, LazyMotion, m } from "motion/react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
@@ -16,6 +15,7 @@ import {
   SWATCH_PATHS,
   SWATCH_W,
 } from "@/lib/patterns";
+import { cn } from "@/lib/utils";
 
 // Both sides of the pass share one box; the back is pre-rotated so the flip
 // reveals it, and each side hides when it faces away. The shadow lives on the
@@ -126,7 +126,7 @@ function PassBack() {
   return (
     <>
       <div className="absolute inset-0 bg-[radial-gradient(120%_70%_at_25%_0%,rgb(255_255_255/0.12),transparent_65%)]" />
-      <span className="pass-letterpress absolute inset-0 grid place-items-center text-[52px] font-semibold tracking-tighter">
+      <span className="absolute inset-0 grid place-items-center pass-letterpress text-[52px] font-semibold tracking-tighter">
         Passlet
       </span>
     </>

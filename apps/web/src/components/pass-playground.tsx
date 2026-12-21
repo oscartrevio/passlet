@@ -1,7 +1,5 @@
 "use client";
 
-import { Button } from "@passlet/ui/components/button";
-import { cn } from "@passlet/ui/lib/utils";
 import type { SoundPatch } from "@web-kits/audio";
 import { usePatch } from "@web-kits/audio/react";
 import { useAnimationControls, useReducedMotion } from "motion/react";
@@ -11,11 +9,13 @@ import type { CSSProperties, ReactNode } from "react";
 import { createPassAction } from "@/actions/create-pass";
 import { setPassletColor } from "@/actions/set-color";
 import { PassCardPreview, PatternSwatch } from "@/components/pass-card-preview";
+import { Button } from "@/components/ui/button";
 import { usePassEasterEgg } from "@/components/use-pass-easter-egg";
 import { AppleWalletIcon, GoogleWalletIcon } from "@/components/wallet-icons";
 import { COLORS, PATTERNS } from "@/lib/data";
 import type { ColorValue, PatternType } from "@/lib/data";
 import { captureStripImages } from "@/lib/patterns";
+import { cn } from "@/lib/utils";
 import type { WalletProvider } from "@/types/pass";
 
 import minimalPatch from "../../.web-kits/minimal.json";
@@ -217,7 +217,7 @@ function PassStyleControls({
             };
             return (
               <label
-                className="border-overlay relative size-5 cursor-pointer rounded-sm transition-transform duration-150 ease-out forced-color-adjust-none after:absolute after:-inset-[3px] after:content-[''] active:scale-[0.96] has-checked:shadow-[inset_0_0_0_2px_#F5F5F5,0_0_0_2px_var(--swatch)] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:shadow-[inset_0_0_0_2px_Canvas,0_0_0_2px_CanvasText] forced-colors:has-focus-visible:outline-[color:Highlight]"
+                className="relative size-5 cursor-pointer rounded-sm border-overlay transition-transform duration-150 ease-out forced-color-adjust-none after:absolute after:-inset-[3px] after:content-[''] active:scale-[0.96] has-checked:shadow-[inset_0_0_0_2px_#F5F5F5,0_0_0_2px_var(--swatch)] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:shadow-[inset_0_0_0_2px_Canvas,0_0_0_2px_CanvasText] forced-colors:has-focus-visible:outline-[color:Highlight]"
                 key={c.value}
                 style={swatchStyle}
               >
@@ -252,7 +252,7 @@ function PassStyleControls({
             const isSelected = pattern === p.value;
             return (
               <label
-                className="group border-overlay relative cursor-pointer overflow-hidden rounded transition-transform duration-150 ease-out forced-color-adjust-none active:scale-[0.96] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:shadow-[0_0_0_2px_CanvasText] forced-colors:has-focus-visible:outline-[color:Highlight]"
+                className="group relative cursor-pointer overflow-hidden rounded border-overlay transition-transform duration-150 ease-out forced-color-adjust-none active:scale-[0.96] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:shadow-[0_0_0_2px_CanvasText] forced-colors:has-focus-visible:outline-[color:Highlight]"
                 key={p.value}
               >
                 <input
@@ -283,7 +283,7 @@ function PassStyleControls({
           className="flex gap-1.5"
           role="radiogroup"
         >
-          <label className="border-shadow relative flex h-7 w-12 cursor-pointer items-center justify-center rounded-md text-(--gray-a12) transition-[scale,background-color,color] duration-150 ease-out not-has-checked:hover:bg-(--gray-a4) active:scale-[0.96] has-checked:bg-(--gray-a12) has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
+          <label className="relative flex h-7 w-12 cursor-pointer items-center justify-center rounded-md text-(--gray-a12) border-shadow transition-[scale,background-color,color] duration-150 ease-out not-has-checked:hover:bg-(--gray-a4) active:scale-[0.96] has-checked:bg-(--gray-a12) has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
             <input
               checked={provider === "apple"}
               className="sr-only"
@@ -296,7 +296,7 @@ function PassStyleControls({
             <AppleWalletIcon />
           </label>
 
-          <label className="border-shadow relative flex h-7 w-12 cursor-pointer items-center justify-center rounded-md text-(--gray-a12) transition-[scale,background-color,color] duration-150 ease-out not-has-checked:hover:bg-(--gray-a4) active:scale-[0.96] has-checked:bg-(--gray-a12) has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
+          <label className="relative flex h-7 w-12 cursor-pointer items-center justify-center rounded-md text-(--gray-a12) border-shadow transition-[scale,background-color,color] duration-150 ease-out not-has-checked:hover:bg-(--gray-a4) active:scale-[0.96] has-checked:bg-(--gray-a12) has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--gray-a11) forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText]">
             <input
               checked={provider === "google"}
               className="sr-only"

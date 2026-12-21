@@ -1,8 +1,9 @@
 "use client";
 
-import { Separator } from "@passlet/ui/components/separator";
-import { cn } from "@passlet/ui/lib/utils";
 import { Fragment, useRef, useState } from "react";
+
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
 type InstallOption = "npm" | "pnpm" | "yarn" | "bun" | "skill" | "cli";
 
@@ -79,7 +80,7 @@ export function InstallCommand() {
           </Fragment>
         ))}
       </div>
-      <div className="hover:hover-border-shadow border-shadow flex w-full items-center justify-between overflow-hidden rounded-xl bg-white p-3 transition-shadow duration-200 ease-out">
+      <div className="flex w-full items-center justify-between overflow-hidden rounded-xl bg-white p-3 border-shadow transition-shadow duration-200 ease-out hover:hover-border-shadow">
         <div className="flex items-center gap-1.5">
           <span className="text-sm text-(--gray-a11)">$</span>
           <div className="flex text-sm text-(--gray-a12)">
