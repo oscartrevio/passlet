@@ -1,5 +1,12 @@
 # passlet
 
+## 4.1.1
+
+### Patch Changes
+
+- bb7c6f7: Default `createTestAppleCredentials()` in `passlet/testing` to 2048-bit RSA keys for OpenSSL 3 and Bun TLS compatibility, and simplify `passlet` CLI argument and `.env` parsing using Node's built-in `node:util` helpers.
+- ec58276: Widen `validateTemplateInput(template, content)` in `passlet/inspect` to accept `unknown` inputs so callers do not need type assertions on untrusted JSON, and reject falsy invalid `content` values instead of skipping validation.
+
 ## 4.1.0
 
 ### Minor Changes
