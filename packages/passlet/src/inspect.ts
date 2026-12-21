@@ -94,6 +94,11 @@ const PNG_MAGIC = new Uint8Array([
 const END_OF_CENTRAL_DIRECTORY = 0x06_05_4b_50;
 const CENTRAL_FILE_HEADER = 0x02_01_4b_50;
 const LOCAL_FILE_HEADER = 0x04_03_4b_50;
+const MAX_ZIP_ENTRIES = 1024;
+const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
+const JWT_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
+const GOOGLE_SAVE_PREFIX = "https://pay.google.com/gp/v/save/";
 
 const DIGEST_OIDS = {
   "1.3.14.3.2.26": "sha1",
@@ -122,77 +127,134 @@ function readPngSize(
   return { width, height };
 }
 
-/** Reads stored (method 0) and deflated (method 8) ZIP archives using Node built-ins only. */
-function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  // Locate End of Central Directory scanning backwards from the tail.
-  let eocd = -1;
+interface ZipArchive {
+  duplicates: string[];
+  entries: Map<string, Uint8Array>;
+}
+
+function findEocdOffset(bytes: Uint8Array, view: DataView): number {
   const minOffset = Math.max(0, bytes.length - 65_557);
   for (let i = bytes.length - 22; i >= minOffset; i--) {
     if (view.getUint32(i, true) === END_OF_CENTRAL_DIRECTORY) {
-      eocd = i;
-      break;
+      return i;
     }
   }
-  if (eocd < 0) {
-    throw new Error("Not a ZIP archive (missing end of central directory)");
-  }
+  throw new Error("Not a ZIP archive (missing end of central directory)");
+}
 
-  const entryCount = view.getUint16(eocd + 10, true);
-  let offset = view.getUint32(eocd + 16, true);
-  const files = new Map<string, Uint8Array>();
-
-  for (let i = 0; i < entryCount; i++) {
-    if (
-      offset + 46 > bytes.length ||
-      view.getUint32(offset, true) !== CENTRAL_FILE_HEADER
-    ) {
-      throw new Error(`Corrupt central directory entry at offset ${offset}`);
-    }
-    const method = view.getUint16(offset + 10, true);
-    const expectedCrc = view.getUint32(offset + 16, true);
-    const compressedSize = view.getUint32(offset + 20, true);
-    const uncompressedSize = view.getUint32(offset + 24, true);
-    const nameLength = view.getUint16(offset + 28, true);
-    const extraLength = view.getUint16(offset + 30, true);
-    const commentLength = view.getUint16(offset + 32, true);
-    const localOffset = view.getUint32(offset + 42, true);
-
-    const name = decoder.decode(
-      bytes.subarray(offset + 46, offset + 46 + nameLength)
-    );
-    offset += 46 + nameLength + extraLength + commentLength;
-
-    if (name.endsWith("/")) {
-      continue;
-    }
-    if (
-      localOffset + 30 > bytes.length ||
-      view.getUint32(localOffset, true) !== LOCAL_FILE_HEADER
-    ) {
-      throw new Error(`Corrupt local header for "${name}"`);
-    }
-    const localNameLen = view.getUint16(localOffset + 26, true);
-    const localExtraLen = view.getUint16(localOffset + 28, true);
-    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
-    const raw = bytes.subarray(dataStart, dataStart + compressedSize);
-
-    let data: Uint8Array;
-    if (method === 0) {
-      data = raw;
-    } else if (method === 8) {
-      data = new Uint8Array(inflateRawSync(raw));
-    } else {
+function decodeZipEntryData(
+  name: string,
+  method: number,
+  raw: Uint8Array,
+  compressedSize: number
+): Uint8Array {
+  if (method === 0) {
+    if (compressedSize > MAX_ENTRY_BYTES) {
       throw new Error(
-        `Unsupported ZIP compression method ${method} for "${name}"`
+        `ZIP entry "${name}" exceeds the ${MAX_ENTRY_BYTES}-byte limit`
       );
     }
-    if (data.length !== uncompressedSize || crc32(data) !== expectedCrc) {
-      throw new Error(`CRC or length mismatch for "${name}"`);
-    }
-    files.set(name, data);
+    return raw;
   }
-  return files;
+  if (method === 8) {
+    try {
+      return new Uint8Array(
+        inflateRawSync(raw, { maxOutputLength: MAX_ENTRY_BYTES })
+      );
+    } catch (error) {
+      throw new Error(
+        `ZIP entry "${name}" could not be inflated within the ${MAX_ENTRY_BYTES}-byte limit: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      );
+    }
+  }
+  throw new Error(`Unsupported ZIP compression method ${method} for "${name}"`);
+}
+
+interface ExtractedZipEntry {
+  data: Uint8Array;
+  name: string;
+  nextOffset: number;
+}
+
+function extractZipEntry(
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number
+): ExtractedZipEntry {
+  if (
+    offset + 46 > bytes.length ||
+    view.getUint32(offset, true) !== CENTRAL_FILE_HEADER
+  ) {
+    throw new Error(`Corrupt central directory entry at offset ${offset}`);
+  }
+  const method = view.getUint16(offset + 10, true);
+  const expectedCrc = view.getUint32(offset + 16, true);
+  const compressedSize = view.getUint32(offset + 20, true);
+  const uncompressedSize = view.getUint32(offset + 24, true);
+  const nameLength = view.getUint16(offset + 28, true);
+  const extraLength = view.getUint16(offset + 30, true);
+  const commentLength = view.getUint16(offset + 32, true);
+  const localOffset = view.getUint32(offset + 42, true);
+
+  const name = decoder.decode(
+    bytes.subarray(offset + 46, offset + 46 + nameLength)
+  );
+  const nextOffset = offset + 46 + nameLength + extraLength + commentLength;
+  if (name.endsWith("/")) {
+    return { data: new Uint8Array(), name, nextOffset };
+  }
+  if (
+    localOffset + 30 > bytes.length ||
+    view.getUint32(localOffset, true) !== LOCAL_FILE_HEADER
+  ) {
+    throw new Error(`Corrupt local header for "${name}"`);
+  }
+  const localNameLen = view.getUint16(localOffset + 26, true);
+  const localExtraLen = view.getUint16(localOffset + 28, true);
+  const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+  const raw = bytes.subarray(dataStart, dataStart + compressedSize);
+  const data = decodeZipEntryData(name, method, raw, compressedSize);
+  if (data.length !== uncompressedSize || crc32(data) !== expectedCrc) {
+    throw new Error(`CRC or length mismatch for "${name}"`);
+  }
+  return { data, name, nextOffset };
+}
+
+/** Reads stored (method 0) and deflated (method 8) ZIP archives using Node built-ins only. */
+function readZip(bytes: Uint8Array): ZipArchive {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const eocd = findEocdOffset(bytes, view);
+  const entryCount = view.getUint16(eocd + 10, true);
+  if (entryCount > MAX_ZIP_ENTRIES) {
+    throw new Error(
+      `ZIP archive has ${entryCount} entries, exceeding the ${MAX_ZIP_ENTRIES} entry limit`
+    );
+  }
+  let offset = view.getUint32(eocd + 16, true);
+  const entries = new Map<string, Uint8Array>();
+  const duplicates: string[] = [];
+  let totalBytes = 0;
+
+  for (let i = 0; i < entryCount; i++) {
+    const entry = extractZipEntry(bytes, view, offset);
+    offset = entry.nextOffset;
+    if (entry.name.endsWith("/")) {
+      continue;
+    }
+    if (entries.has(entry.name)) {
+      duplicates.push(entry.name);
+    } else {
+      totalBytes += entry.data.length;
+      if (totalBytes > MAX_ARCHIVE_BYTES) {
+        throw new Error(
+          `ZIP archive expands beyond the ${MAX_ARCHIVE_BYTES}-byte limit`
+        );
+      }
+      entries.set(entry.name, entry.data);
+    }
+  }
+  return { duplicates, entries };
 }
 
 interface DerNode {
@@ -329,35 +391,194 @@ function verifyCmsDigestAndRsa(params: {
   );
 }
 
-function resolveSignerChain(certs: readonly X509Certificate[], now: Date) {
-  const signerCert =
-    certs.find((c) => !c.ca) ??
+function derInteger(node: DerNode): bigint {
+  let value = 0n;
+  for (const byte of node.content) {
+    value = value * 256n + BigInt(byte);
+  }
+  return value;
+}
+
+function isIssuedBy(cert: X509Certificate, issuer: X509Certificate): boolean {
+  try {
+    return cert.checkIssued(issuer) && cert.verify(issuer.publicKey);
+  } catch {
+    return false;
+  }
+}
+
+function certMatchesIssuerAndSerial(
+  cert: X509Certificate,
+  issuerRaw: Uint8Array,
+  serial: bigint
+): boolean {
+  let certSeq: DerNode;
+  try {
+    certSeq = readDer(new Uint8Array(cert.raw), 0);
+  } catch {
+    return false;
+  }
+  const [tbs] = derChildren(certSeq);
+  if (!tbs) {
+    return false;
+  }
+  const tbsParts = derChildren(tbs);
+  const start = tbsParts[0]?.tag === 0xa0 ? 1 : 0;
+  const certSerialNode = tbsParts[start];
+  const certIssuerNode = tbsParts[start + 2];
+  if (certSerialNode?.tag !== 0x02 || certIssuerNode?.tag !== 0x30) {
+    return false;
+  }
+  if (derInteger(certSerialNode) !== serial) {
+    return false;
+  }
+  return (
+    Buffer.compare(Buffer.from(certIssuerNode.raw), Buffer.from(issuerRaw)) ===
+    0
+  );
+}
+
+/** Matches SignerInfo's IssuerAndSerialNumber against SignedData certificates. */
+function matchSignerCertificate(
+  certs: readonly X509Certificate[],
+  sidNode: DerNode
+): X509Certificate | undefined {
+  if (sidNode.tag !== 0x30) {
+    return;
+  }
+  const [issuerNode, serialNode] = derChildren(sidNode);
+  if (!(issuerNode && serialNode) || serialNode.tag !== 0x02) {
+    return;
+  }
+  const serial = derInteger(serialNode);
+  return certs.find((cert) =>
+    certMatchesIssuerAndSerial(cert, issuerNode.raw, serial)
+  );
+}
+
+function findFallbackLeafCert(
+  certs: readonly X509Certificate[]
+): X509Certificate | undefined {
+  const nonCa = certs.find((c) => !c.ca);
+  if (nonCa) {
+    return nonCa;
+  }
+  return (
     certs.find(
-      (c) => !certs.some((other) => other !== c && other.checkIssued(c))
-    ) ??
-    certs[0];
+      (c) => !certs.some((other) => other !== c && isIssuedBy(c, other))
+    ) ?? certs[0]
+  );
+}
+
+function resolveSignerChain(
+  certs: readonly X509Certificate[],
+  sidNode: DerNode | undefined,
+  now: Date
+) {
+  const matched = sidNode ? matchSignerCertificate(certs, sidNode) : undefined;
+  // SubjectKeyIdentifier identifiers cannot be matched by issuer/serial; fall
+  // back to the non-CA leaf certificate only for that alternate form.
+  const fallback =
+    sidNode && sidNode.tag !== 0x30 ? findFallbackLeafCert(certs) : undefined;
+  const signerCert = matched ?? fallback;
   const issuerCert = signerCert
-    ? certs.find((c) => c !== signerCert && signerCert.checkIssued(c))
+    ? certs.find((c) => c !== signerCert && isIssuedBy(signerCert, c))
     : undefined;
   const nowMs = now.getTime();
   const expired = signerCert
     ? nowMs > Date.parse(signerCert.validTo) ||
       nowMs < Date.parse(signerCert.validFrom)
     : true;
-  const chainValid = Boolean(
-    signerCert &&
-    issuerCert &&
-    signerCert.verify(issuerCert.publicKey) &&
-    !expired
-  );
+  // chainValid is purely cryptographic; expiry is reported separately.
+  const chainValid = Boolean(signerCert && issuerCert);
   return { chainValid, expired, signerCert };
+}
+
+function verifyTrustedRoot(
+  signerCert: X509Certificate | undefined,
+  certs: readonly X509Certificate[],
+  trustedRoot: string | X509Certificate
+): boolean {
+  if (!signerCert) {
+    return false;
+  }
+  let root: X509Certificate;
+  try {
+    root =
+      typeof trustedRoot === "string"
+        ? new X509Certificate(trustedRoot)
+        : trustedRoot;
+  } catch {
+    return false;
+  }
+  const seen = new Set<string>();
+  let current: X509Certificate | undefined = signerCert;
+  while (current && !seen.has(current.fingerprint256)) {
+    if (current.fingerprint256 === root.fingerprint256) {
+      return true;
+    }
+    if (isIssuedBy(current, root)) {
+      return true;
+    }
+    seen.add(current.fingerprint256);
+    const child: X509Certificate = current;
+    current = certs.find((c) => c !== child && isIssuedBy(child, c));
+  }
+  return false;
+}
+
+interface ParsedSignerInfo {
+  digestAlgorithm: string;
+  sidNode: DerNode;
+  signatureValue: DerNode;
+  signedAttrsNode: DerNode | undefined;
+}
+
+// SignerInfo ::= SEQUENCE { version, sid, digestAlgorithm, [0] signedAttrs
+// OPTIONAL, signatureAlgorithm, signature OCTET STRING, [1] unsignedAttrs
+// OPTIONAL } — read the signature by position, not as the last field.
+function parseSignerInfo(signerInfo: DerNode): ParsedSignerInfo {
+  const siParts = derChildren(signerInfo);
+  const [versionNode, sidNode, digestAlgNode] = siParts;
+  let fieldIndex = 3;
+  let signedAttrsNode: DerNode | undefined;
+  if (siParts[fieldIndex]?.tag === 0xa0) {
+    signedAttrsNode = siParts[fieldIndex];
+    fieldIndex += 1;
+  }
+  const signatureAlgorithmNode = siParts[fieldIndex];
+  const signatureValue = siParts[fieldIndex + 1];
+  const hasRequired = Boolean(
+    versionNode && sidNode && digestAlgNode && signatureAlgorithmNode
+  );
+  if (
+    !hasRequired ||
+    signatureValue?.tag !== 0x04 ||
+    !sidNode ||
+    !digestAlgNode
+  ) {
+    throw new Error("Malformed SignerInfo: missing signature OCTET STRING");
+  }
+  const [digestOidNode] = derChildren(digestAlgNode);
+  const digestOid = digestOidNode ? decodeOid(digestOidNode) : "";
+  const digestAlgorithm =
+    digestOid === "1.3.14.3.2.26" || digestOid === "2.16.840.1.101.3.4.2.1"
+      ? DIGEST_OIDS[digestOid]
+      : digestOid;
+  return { digestAlgorithm, sidNode, signatureValue, signedAttrsNode };
+}
+
+interface SignatureInspection {
+  rootVerified: boolean;
+  signature: InspectedSignature;
 }
 
 function inspectSignature(
   sigDer: Uint8Array,
   manifestBytes: Uint8Array | undefined,
-  now: Date
-): InspectedSignature {
+  now: Date,
+  trustedRoot?: string | X509Certificate
+): SignatureInspection {
   const [contentTypeNode, signedDataWrapper] = derChildren(readDer(sigDer, 0));
   const contentType = contentTypeNode ? decodeOid(contentTypeNode) : "";
   if (contentType !== SIGNED_DATA_OID || !signedDataWrapper) {
@@ -379,22 +600,23 @@ function inspectSignature(
   if (!signerInfo) {
     throw new Error("Missing SignerInfo in PKCS#7 signature");
   }
-  const siParts = derChildren(signerInfo);
-  const digestAlgSeq = siParts[2] ? derChildren(siParts[2]) : [];
-  const digestOid = digestAlgSeq[0] ? decodeOid(digestAlgSeq[0]) : "";
-  const digestAlgorithm =
-    digestOid === "1.3.14.3.2.26" || digestOid === "2.16.840.1.101.3.4.2.1"
-      ? DIGEST_OIDS[digestOid]
-      : digestOid;
+  const { digestAlgorithm, sidNode, signatureValue, signedAttrsNode } =
+    parseSignerInfo(signerInfo);
 
-  const signedAttrsNode = siParts.find((p) => p.tag === 0xa0);
   const { hasContentType, messageDigestHex } =
     parseSignedAttrs(signedAttrsNode);
-  const { chainValid, expired, signerCert } = resolveSignerChain(certs, now);
+  const { chainValid, expired, signerCert } = resolveSignerChain(
+    certs,
+    sidNode,
+    now
+  );
+  const rootVerified =
+    trustedRoot === undefined ||
+    verifyTrustedRoot(signerCert, certs, trustedRoot);
   const valid = verifyCmsDigestAndRsa({
     signerCert,
     signedAttrsNode,
-    signatureValue: siParts.at(-1),
+    signatureValue,
     manifestBytes,
     hasContentType,
     messageDigestHex,
@@ -402,21 +624,24 @@ function inspectSignature(
   });
 
   return {
-    digestAlgorithm,
-    detached,
-    chainValid,
-    valid,
-    signer: signerCert
-      ? {
-          subject: signerCert.subject,
-          issuer: signerCert.issuer,
-          passTypeIdentifier: subjectAttribute(signerCert, "UID"),
-          teamId: subjectAttribute(signerCert, "OU"),
-          validFrom: signerCert.validFrom,
-          validTo: signerCert.validTo,
-          expired,
-        }
-      : undefined,
+    rootVerified,
+    signature: {
+      digestAlgorithm,
+      detached,
+      chainValid,
+      valid,
+      signer: signerCert
+        ? {
+            subject: signerCert.subject,
+            issuer: signerCert.issuer,
+            passTypeIdentifier: subjectAttribute(signerCert, "UID"),
+            teamId: subjectAttribute(signerCert, "OU"),
+            validFrom: signerCert.validFrom,
+            validTo: signerCert.validTo,
+            expired,
+          }
+        : undefined,
+    },
   };
 }
 
@@ -559,12 +784,23 @@ function checkManifest(
     return null;
   }
   if (!parsed) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_MANIFEST",
+      message: "manifest.json must be a JSON object.",
+    });
     return null;
   }
   const manifest: Record<string, string> = {};
   for (const [key, val] of Object.entries(parsed)) {
     if (typeof val === "string") {
       manifest[key] = val;
+    } else {
+      issues.push({
+        severity: "error",
+        code: "INVALID_MANIFEST_ENTRY",
+        message: `manifest.json entry for "${key}" must be a string hash.`,
+      });
     }
   }
   for (const file of files) {
@@ -603,6 +839,7 @@ function checkSignatureEntry(
   manifestBytes: Uint8Array | undefined,
   passJson: Record<string, unknown> | null,
   now: Date,
+  trustedRoot: string | X509Certificate | undefined,
   issues: InspectIssue[]
 ): InspectedSignature | null {
   if (!sigBytes) {
@@ -614,8 +851,14 @@ function checkSignatureEntry(
     return null;
   }
   let signature: InspectedSignature;
+  let rootVerified: boolean;
   try {
-    signature = inspectSignature(sigBytes, manifestBytes, now);
+    ({ rootVerified, signature } = inspectSignature(
+      sigBytes,
+      manifestBytes,
+      now,
+      trustedRoot
+    ));
   } catch (error) {
     issues.push({
       severity: "error",
@@ -654,6 +897,14 @@ function checkSignatureEntry(
         "Embedded certificate chain did not verify signerCert against an embedded WWDR intermediate.",
     });
   }
+  if (trustedRoot !== undefined && !rootVerified) {
+    issues.push({
+      severity: "error",
+      code: "UNTRUSTED_ROOT",
+      message:
+        "Embedded certificate chain does not verify against the provided trustedRoot certificate.",
+    });
+  }
   if (passJson && signature.signer) {
     const { passTypeIdentifier: uid, teamId: ou } = signature.signer;
     if (uid && passJson.passTypeIdentifier !== uid) {
@@ -684,13 +935,14 @@ function checkSignatureEntry(
  */
 export function inspectPkpass(
   bytes: Uint8Array,
-  options: { now?: Date } = {}
+  options: { now?: Date; trustedRoot?: string | X509Certificate } = {}
 ): InspectedPkpass {
   const now = options.now ?? new Date();
   const issues: InspectIssue[] = [];
   let entries: Map<string, Uint8Array>;
+  let duplicates: string[];
   try {
-    entries = readZip(bytes);
+    ({ duplicates, entries } = readZip(bytes));
   } catch (error) {
     issues.push({
       severity: "error",
@@ -707,6 +959,13 @@ export function inspectPkpass(
       signature: null,
       issues,
     };
+  }
+  for (const name of duplicates) {
+    issues.push({
+      severity: "error",
+      code: "DUPLICATE_ZIP_ENTRY",
+      message: `ZIP archive contains duplicate entry "${name}"; later copies were ignored.`,
+    });
   }
 
   const files: InspectedFile[] = [...entries.entries()]
@@ -727,6 +986,7 @@ export function inspectPkpass(
     manifestBytes,
     passJson,
     now,
+    options.trustedRoot,
     issues
   );
 
@@ -745,7 +1005,7 @@ export function inspectPkpass(
  * Decodes and checks a Google Wallet save JWT (or full `https://pay.google.com/gp/v/save/<jwt>` URL).
  */
 export function inspectGoogleJwt(jwtOrUrl: string): InspectedGoogleJwt {
-  const prefix = "https://pay.google.com/gp/v/save/";
+  const prefix = GOOGLE_SAVE_PREFIX;
   const jwt = jwtOrUrl.startsWith(prefix)
     ? jwtOrUrl.slice(prefix.length)
     : jwtOrUrl.trim();
@@ -766,25 +1026,43 @@ export function inspectGoogleJwt(jwtOrUrl: string): InspectedGoogleJwt {
       issues,
     };
   }
+  if (!parts.every((part) => JWT_SEGMENT_PATTERN.test(part))) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_JWT_FORMAT",
+      message:
+        "JWT segments must be un-padded base64url strings ([A-Za-z0-9_-]).",
+    });
+    return {
+      ok: false,
+      header: null,
+      payload: null,
+      saveUrl: `${prefix}${jwt}`,
+      issues,
+    };
+  }
 
-  let header: Record<string, unknown> | null = null;
-  let payload: Record<string, unknown> | null = null;
-  try {
-    header = parseJsonObject(Buffer.from(rawHeader, "base64url"));
-  } catch {
+  const decodeSegment = (segment: string): Record<string, unknown> | null => {
+    try {
+      return parseJsonObject(Buffer.from(segment, "base64url"));
+    } catch {
+      return null;
+    }
+  };
+  const header = decodeSegment(rawHeader);
+  const payload = decodeSegment(rawPayload);
+  if (!header) {
     issues.push({
       severity: "error",
       code: "INVALID_JWT_HEADER",
-      message: "JWT header is not valid base64url JSON.",
+      message: "JWT header is not a base64url-encoded JSON object.",
     });
   }
-  try {
-    payload = parseJsonObject(Buffer.from(rawPayload, "base64url"));
-  } catch {
+  if (!payload) {
     issues.push({
       severity: "error",
       code: "INVALID_JWT_PAYLOAD",
-      message: "JWT payload is not valid base64url JSON.",
+      message: "JWT payload is not a base64url-encoded JSON object.",
     });
   }
 

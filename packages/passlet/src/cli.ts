@@ -19,6 +19,47 @@ interface DoctorCheck {
   status: "ok" | "warn" | "error" | "skip";
 }
 
+const GOOGLE_SAVE_PREFIX = "https://pay.google.com/gp/v/save/";
+const JWT_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+class CliError extends Error {
+  readonly exitCode: number;
+
+  constructor(message: string, exitCode = 1) {
+    super(message);
+    this.name = "CliError";
+    this.exitCode = exitCode;
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+interface ParsedJsonFile {
+  value: unknown;
+}
+
+function readJsonFile(filePath: string, label: string): ParsedJsonFile {
+  let source: string;
+  try {
+    source = readFileSync(path.resolve(filePath), "utf-8");
+  } catch (error) {
+    throw new CliError(
+      `Could not read ${label} "${filePath}": ${errorMessage(error)}`,
+      2
+    );
+  }
+  try {
+    return { value: JSON.parse(source) };
+  } catch (error) {
+    throw new CliError(
+      `Could not parse ${label} "${filePath}" as JSON: ${errorMessage(error)}`,
+      2
+    );
+  }
+}
+
 function printHelp(): void {
   process.stdout
     .write(`passlet — inspect passes, verify credentials, and validate templates
@@ -105,13 +146,11 @@ function cmdInspect(target: string | undefined, asJson: boolean): number {
     );
     return 2;
   }
-  const firstDot = target.indexOf(".");
-  const secondDot = firstDot === -1 ? -1 : target.indexOf(".", firstDot + 1);
-  const thirdDot = secondDot === -1 ? -1 : target.indexOf(".", secondDot + 1);
-  const looksLikeJwt = secondDot !== -1 && thirdDot === -1;
   const isJwt =
-    target.startsWith("https://pay.google.com/gp/v/save/") ||
-    (!existsSync(target) && looksLikeJwt);
+    target.startsWith(GOOGLE_SAVE_PREFIX) ||
+    (JWT_PATTERN.test(target) &&
+      !target.toLowerCase().endsWith(".pkpass") &&
+      !existsSync(target));
 
   if (isJwt) {
     const result = inspectGoogleJwt(target);
@@ -123,7 +162,15 @@ function cmdInspect(target: string | undefined, asJson: boolean): number {
     return result.ok ? 0 : 1;
   }
 
-  const bytes = new Uint8Array(readFileSync(path.resolve(target)));
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(readFileSync(path.resolve(target)));
+  } catch (error) {
+    throw new CliError(
+      `Could not read pass file "${target}": ${errorMessage(error)}`,
+      2
+    );
+  }
   const result = inspectPkpass(bytes);
   if (asJson) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
@@ -144,13 +191,14 @@ function cmdValidate(
     );
     return 2;
   }
-  const parsedTemplate: unknown = JSON.parse(
-    readFileSync(path.resolve(templateFile), "utf-8")
-  );
-  const parsedContent: unknown = contentFile
-    ? JSON.parse(readFileSync(path.resolve(contentFile), "utf-8"))
+  const parsedTemplate = readJsonFile(templateFile, "template");
+  const parsedContent = contentFile
+    ? readJsonFile(contentFile, "content")
     : undefined;
-  const result = validateTemplateInput(parsedTemplate, parsedContent);
+  const result = validateTemplateInput(
+    parsedTemplate.value,
+    parsedContent?.value
+  );
   if (asJson) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else if (result.ok) {
@@ -302,7 +350,18 @@ async function cmdDoctor(
   envPath: string | undefined,
   asJson: boolean
 ): Promise<number> {
-  const fileEnv = resolveFileEnv(envPath);
+  if (envPath !== undefined && !existsSync(path.resolve(envPath))) {
+    throw new CliError(`Env file not found: "${envPath}"`, 2);
+  }
+  let fileEnv: Record<string, string | undefined>;
+  try {
+    fileEnv = resolveFileEnv(envPath);
+  } catch (error) {
+    throw new CliError(
+      `Could not read env file "${envPath ?? ".env"}": ${errorMessage(error)}`,
+      2
+    );
+  }
   const env = (key: string) => {
     const proc = process.env[key];
     if (proc) {
@@ -368,8 +427,16 @@ function cmdErrors(code: string | undefined, asJson: boolean): number {
 }
 
 /** Runs the passlet CLI with the given arguments and returns its exit code. */
-export function runCli(argv: string[]): Promise<number> {
-  let parsed: ReturnType<typeof parseCliArgs>;
+export async function runCli(argv: string[]): Promise<number> {
+  let parsed: {
+    positionals: string[];
+    values: {
+      content?: string;
+      env?: string;
+      help?: boolean;
+      json?: boolean;
+    };
+  };
   try {
     parsed = parseCliArgs({
       args: argv,
@@ -382,41 +449,52 @@ export function runCli(argv: string[]): Promise<number> {
       },
     });
   } catch (error) {
-    process.stderr.write(
-      `${error instanceof Error ? error.message : String(error)}\n`
-    );
+    process.stderr.write(`${errorMessage(error)}\n`);
     printHelp();
-    return Promise.resolve(2);
+    return 2;
   }
 
   const [command, arg] = parsed.positionals;
   const asJson = Boolean(parsed.values.json);
 
-  if (!command || parsed.values.help) {
+  try {
+    if (!command || parsed.values.help) {
+      printHelp();
+      return 0;
+    }
+    if (command === "inspect") {
+      return cmdInspect(arg, asJson);
+    }
+    if (command === "validate") {
+      const contentFile =
+        typeof parsed.values.content === "string"
+          ? parsed.values.content
+          : undefined;
+      return cmdValidate(arg, contentFile, asJson);
+    }
+    if (command === "doctor") {
+      const envFile =
+        typeof parsed.values.env === "string" ? parsed.values.env : undefined;
+      return await cmdDoctor(envFile, asJson);
+    }
+    if (command === "errors") {
+      return cmdErrors(arg, asJson);
+    }
+    process.stderr.write(`Unknown command: ${command}\n`);
     printHelp();
-    return Promise.resolve(0);
+    return 2;
+  } catch (error) {
+    const exitCode = error instanceof CliError ? error.exitCode : 1;
+    const message = errorMessage(error);
+    if (asJson) {
+      process.stdout.write(
+        `${JSON.stringify({ ok: false, error: message }, null, 2)}\n`
+      );
+    } else {
+      process.stderr.write(`${message}\n`);
+    }
+    return exitCode;
   }
-  if (command === "inspect") {
-    return Promise.resolve(cmdInspect(arg, asJson));
-  }
-  if (command === "validate") {
-    const contentFile =
-      typeof parsed.values.content === "string"
-        ? parsed.values.content
-        : undefined;
-    return Promise.resolve(cmdValidate(arg, contentFile, asJson));
-  }
-  if (command === "doctor") {
-    const envFile =
-      typeof parsed.values.env === "string" ? parsed.values.env : undefined;
-    return cmdDoctor(envFile, asJson);
-  }
-  if (command === "errors") {
-    return Promise.resolve(cmdErrors(arg, asJson));
-  }
-  process.stderr.write(`Unknown command: ${command}\n`);
-  printHelp();
-  return Promise.resolve(2);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
