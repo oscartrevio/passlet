@@ -29,13 +29,7 @@ const QUIET_BEFORE_FLIP_BACK_MS = 700;
 
 type AnimationControls = ReturnType<typeof useAnimationControls>;
 
-export function usePassEasterEgg({
-  wobble,
-  playSound,
-}: {
-  wobble: AnimationControls;
-  playSound: (name: string) => void;
-}) {
+export function usePassEasterEgg({ wobble }: { wobble: AnimationControls }) {
   const reduced = useReducedMotion();
   const flip = useAnimationControls();
   const [flipped, setFlipped] = useState(false);
@@ -91,7 +85,6 @@ export function usePassEasterEgg({
     if (toBack) {
       waitForQuiet();
     }
-    playSound(toBack ? "expand" : "collapse");
     void flip.start({
       rotateY: toBack ? 180 : 0,
       scale: [1, 1.06, 1],
@@ -137,7 +130,6 @@ export function usePassEasterEgg({
     const t = ((next - WOBBLE_START) / (THRESHOLD - WOBBLE_START)) ** 0.6;
     const angle = shaking ? 0.4 + (WOBBLE_MAX_ROT_DEG - 0.4) * t : 0;
     const shift = shaking ? 0.3 + (WOBBLE_MAX_TRANS_PX - 0.3) * t : 0;
-    playSound("tap");
     void wobble.start({
       rotateX: [0, -dy * PRESS_TILT_DEG, 0],
       rotateY: [0, dx * PRESS_TILT_DEG, 0],

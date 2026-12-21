@@ -191,55 +191,64 @@ export default async function Home() {
           </div>
         </div>
 
-        <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 pb-[env(safe-area-inset-bottom)] font-medium">
-          <span className="text-xs text-(--gray-a11)">
-            Created by{" "}
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="https://www.oscartrev.io"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Oscar Treviño
-            </Link>
-          </span>
-          <div className="flex items-center gap-3 text-xs text-(--gray-a11)">
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="/docs/getting-started.md"
-              prefetch={false}
-            >
-              docs
-            </Link>
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="/llms.txt"
-              prefetch={false}
-            >
-              llms.txt
-            </Link>
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="/skill.md"
-              prefetch={false}
-            >
-              skill.md
-            </Link>
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="/mcp"
-              prefetch={false}
-            >
-              mcp
-            </Link>
-            <Link
-              className="transition-colors hover:text-(--gray-a12)"
-              href="https://github.com/oscartrevio/passlet"
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              v{version} • GitHub
-            </Link>
+        <footer className="mt-auto flex flex-col gap-2 pb-[env(safe-area-inset-bottom)] text-xs font-medium text-(--gray-a11)">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Created by{" "}
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="https://www.oscartrev.io"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Oscar Treviño
+              </Link>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="/docs/getting-started.md"
+                prefetch={false}
+              >
+                Docs
+              </Link>
+              <span aria-hidden="true">•</span>
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="https://github.com/oscartrevio/passlet"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                v{version} • GitHub
+              </Link>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="opacity-75">For agents</span>
+            <div className="flex items-center gap-3 font-mono">
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="/llms.txt"
+                prefetch={false}
+              >
+                llms.txt
+              </Link>
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="/skill.md"
+                prefetch={false}
+              >
+                skill.md
+              </Link>
+              <Link
+                className="transition-colors hover:text-(--gray-a12)"
+                href="/mcp"
+                prefetch={false}
+              >
+                /mcp
+              </Link>
+            </div>
           </div>
         </footer>
       </div>

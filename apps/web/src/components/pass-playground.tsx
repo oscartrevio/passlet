@@ -1,7 +1,5 @@
 "use client";
 
-import type { SoundPatch } from "@web-kits/audio";
-import { usePatch } from "@web-kits/audio/react";
 import { useAnimationControls, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -17,8 +15,6 @@ import type { ColorValue, PatternType } from "@/lib/data";
 import { captureStripImages } from "@/lib/patterns";
 import { cn } from "@/lib/utils";
 import type { WalletProvider } from "@/types/pass";
-
-import minimalPatch from "../../.web-kits/minimal.json";
 
 type CreateStatus =
   | { kind: "idle" }
@@ -47,63 +43,6 @@ function createButtonLabel(status: CreateStatus): string {
       return unreachable;
     }
   }
-}
-
-function buildSnippet({
-  activeColor,
-  member,
-  memberNo,
-  pattern,
-  provider,
-  sinceDate,
-}: {
-  activeColor: (typeof COLORS)[number];
-  member: string;
-  memberNo: string;
-  pattern: PatternType;
-  provider: WalletProvider;
-  sinceDate: string;
-}): string {
-  const providerConfig =
-    provider === "apple"
-      ? `apple: {
-    icon: iconBytes,
-    logoText: "Passlet",
-    foregroundColor: "${activeColor.text}",
-    labelColor: "${activeColor.text}",
-  },`
-      : `google: {
-    logo: "https://example.com/logo.png",
-    issuerName: "Passlet",
-  },`;
-
-  return `import { field, Wallet } from "passlet";
-
-const wallet = new Wallet({
-  ${provider === "apple" ? "apple: appleCredentials" : "google: googleCredentials"},
-});
-
-const card = wallet.loyalty({
-  id: "passlet-${activeColor.value}-${pattern}",
-  name: "Passlet",
-  color: "${activeColor.color}",
-  ${providerConfig}
-  fields: [
-    field.header("memberId", "ID"),
-    field.secondary("member", "Member"),
-    field.secondary("since", "Since"),
-  ],
-});
-
-const pass = await card.create({
-  serialNumber: "member-${memberNo}",
-  values: {
-    memberId: "${memberNo}",
-    member: ${JSON.stringify(member)},
-    since: "${sinceDate}",
-  },
-  barcode: { format: "QR", value: "member-${memberNo}" },
-});`;
 }
 
 function delay(ms: number): Promise<undefined> {
@@ -174,11 +113,6 @@ function AddToWalletButton({
     </Button>
   );
 }
-
-// SAFETY: `minimal.json` is the repository's authored `@web-kits/audio` patch
-// schema; JSON imports widen string literals to `string`.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- JSON module widens string literal enums in SoundPatch
-const SOUND_PATCH = minimalPatch as unknown as SoundPatch;
 
 function PassStyleControls({
   color,
@@ -331,21 +265,11 @@ export function PassPlayground({
   const [provider, setProvider] = useState<WalletProvider>("apple");
   const [status, setStatus] = useState<CreateStatus>({ kind: "idle" });
   const [wiggleName, setWiggleName] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const labelResetRef = useRef<number>(undefined);
   const creating = status.kind === "creating";
   const created = status.kind === "created";
   const shouldReduceMotion = useReducedMotion();
   const delightControls = useAnimationControls();
-
-  const sounds = usePatch(SOUND_PATCH);
-
-  const playSound = (soundName: string) => {
-    if (sounds.ready) {
-      sounds.play(soundName);
-    }
-  };
 
   const activeColor = COLORS.find((c) => c.value === color) ?? COLORS[5];
 
@@ -360,31 +284,11 @@ export function PassPlayground({
     });
   };
 
-  const handleCopyCode = async () => {
-    const snippet = buildSnippet({
-      activeColor,
-      member: name.trim() || "Jane Doe",
-      memberNo,
-      pattern,
-      provider,
-      sinceDate,
-    });
-    clearTimeout(copyTimerRef.current);
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopiedCode(true);
-      copyTimerRef.current = setTimeout(() => setCopiedCode(false), 2000);
-    } catch {
-      setCopiedCode(false);
-    }
-  };
-
   const handleColorChange = (value: ColorValue) => {
     if (value === color) {
       return;
     }
     setColor(value);
-    playSound("select");
     triggerDelight();
     void setPassletColor(value);
   };
@@ -394,7 +298,6 @@ export function PassPlayground({
       return;
     }
     setPattern(value);
-    playSound("tap");
     triggerDelight();
   };
 
@@ -403,12 +306,10 @@ export function PassPlayground({
       return;
     }
     setProvider(value);
-    playSound("tap");
   };
 
   const { flip, flipped, handleTap } = usePassEasterEgg({
     wobble: delightControls,
-    playSound,
   });
 
   // SAFETY: CSS custom properties (`--pass-*`) are valid CSSProperties keys at
@@ -426,7 +327,6 @@ export function PassPlayground({
     }
     const trimmedName = name.trim();
     if (!trimmedName) {
-      playSound("error");
       setWiggleName(true);
       setTimeout(() => setWiggleName(false), 300);
       return;
@@ -476,10 +376,8 @@ export function PassPlayground({
         a.click();
       }
       setStatus({ kind: "created", provider });
-      playSound("success");
     } catch {
       setStatus({ kind: "failed" });
-      playSound("error");
     }
     labelResetRef.current = window.setTimeout(
       () => setStatus({ kind: "idle" }),
@@ -526,16 +424,6 @@ export function PassPlayground({
           disabled={creating || !name.trim()}
           status={status}
         />
-
-        <button
-          className="cursor-pointer text-center text-xs font-medium text-(--gray-a11) transition-colors hover:text-(--gray-a12)"
-          onClick={() => {
-            void handleCopyCode();
-          }}
-          type="button"
-        >
-          {copiedCode ? "TypeScript snippet copied" : "Copy TypeScript"}
-        </button>
       </div>
     </form>
   );
