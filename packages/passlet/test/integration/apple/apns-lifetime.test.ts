@@ -9,7 +9,7 @@ import { ApnsClient } from "../../../src/apple/apns";
 import { selfSigned, startApns } from "../../support/apns";
 import type { ApnsStandIn } from "../../support/apns";
 
-const apnsRoute = vi.hoisted(() => ({ ca: "", ciphers: "", origin: "" }));
+const apnsRoute = vi.hoisted(() => ({ ca: "", origin: "" }));
 
 vi.mock("node:http2", async (importOriginal) => {
   const http2 = await importOriginal<typeof Http2>();
@@ -27,18 +27,6 @@ const target = { deviceLibraryIdentifier: "d1", pushToken: "a1" };
 let apns: ApnsStandIn;
 let client: ApnsClient;
 let passlet: ResourceTracker;
-
-beforeEach(async () => {
-  apns = await startApns(apnsRoute, pushIdentity.cert);
-  client = new ApnsClient({ ...pushIdentity, topic: TOPIC });
-  passlet = trackPassletResources();
-});
-
-afterEach(async () => {
-  passlet.stop();
-  apns.release();
-  await apns.close();
-});
 
 interface ResourceTracker {
   /** The types of passlet's live resources that keep the process alive. */
@@ -91,7 +79,21 @@ function trackPassletResources(): ResourceTracker {
   };
 }
 
-describe("ApnsClient process lifetime", () => {
+// `node:async_hooks` `createHook` is a no-op stub in Bun; the Node 24 job
+// verifies handle ref/unref tracking directly.
+describe.skipIf("Bun" in globalThis)("ApnsClient process lifetime", () => {
+  beforeEach(async () => {
+    apns = await startApns(apnsRoute, pushIdentity.cert);
+    client = new ApnsClient({ ...pushIdentity, topic: TOPIC });
+    passlet = trackPassletResources();
+  });
+
+  afterEach(async () => {
+    passlet.stop();
+    apns.release();
+    await apns.close();
+  });
+
   it("keeps nothing alive once APNs has answered", async () => {
     await expect(client.send([target])).resolves.toMatchObject({
       notified: 1,

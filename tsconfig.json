@@ -1,6 +1,3 @@
 {
-  "extends": "@passlet/config/tsconfig.base.json",
-  "compilerOptions": {
-    "strictNullChecks": true
-  }
+  "extends": "./tsconfig.base.json"
 }

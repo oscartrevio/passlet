@@ -1,9 +1,9 @@
-import { QRCode } from "@passlet/ui/components/qr-code";
 import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { InstallCommand } from "@/components/install-command";
 import { PassPlayground } from "@/components/pass-playground";
+import { QRCode } from "@/components/ui/qr-code";
 import {
   DEFAULT_PASSLET_ID,
   PASSLET_COLOR_COOKIE,

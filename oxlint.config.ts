@@ -126,7 +126,7 @@ export default {
   settings: {
     ...jsPluginSettings,
     shadcn: {
-      ui: "packages/ui/src/components",
+      ui: "apps/web/src/components/ui",
     },
   },
   rules: {
@@ -207,7 +207,7 @@ export default {
       },
     },
     {
-      files: ["packages/ui/src/components/**"],
+      files: ["apps/web/src/components/ui/**"],
       rules: {
         "shadcn/no-arbitrary-values": "off",
         "shadcn/no-restyle": "off",

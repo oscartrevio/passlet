@@ -1,4 +1,4 @@
-// Compile-time only: `pnpm check-types` checks this file and vitest never
+// Compile-time only: `bun run check-types` checks this file and vitest never
 // runs it. The checks themselves are typed against the parsed interfaces in
 // src/schema, so what remains to pin is how those types relate.
 import { expectTypeOf } from "vitest";

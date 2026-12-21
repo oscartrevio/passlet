@@ -63,7 +63,6 @@
     "prepack": "cp ../../README.md ../../SKILL.md ../../LICENSE ."
   },
   "devDependencies": {
-    "@passlet/config": "workspace:*",
     "jszip": "^3.10.2",
     "typescript": "catalog:",
     "vite": "^8.4.4",

@@ -12,7 +12,7 @@ import { WalletError } from "../../../src/errors";
 import { selfSigned, startApns } from "../../support/apns";
 import type { ApnsStandIn } from "../../support/apns";
 
-const apnsRoute = vi.hoisted(() => ({ ca: "", ciphers: "", origin: "" }));
+const apnsRoute = vi.hoisted(() => ({ ca: "", origin: "" }));
 
 // Every connection goes to the local stand-in, whose self-signed certificate
 // is trusted explicitly; real APNs presents a publicly trusted one.

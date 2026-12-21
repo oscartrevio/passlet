@@ -28,7 +28,7 @@ import {
   PASS_TYPE_IDENTIFIER,
 } from "../../support/apple";
 
-const apnsRoute = vi.hoisted(() => ({ ca: "", ciphers: "", origin: "" }));
+const apnsRoute = vi.hoisted(() => ({ ca: "", origin: "" }));
 
 // Every push goes to the local APNs stand-in.
 vi.mock("node:http2", async (importOriginal) => {

@@ -1,32 +1,14 @@
 # Dependencies
 /node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# Testing
-/coverage
 
 # Build outputs
 /.next/
 /out/
 /build/
 /dist/
-.vinxi
-.output
-.react-router/
-.tanstack/
-.nitro/
 
 # Deployment
 .vercel
-.netlify
-.wrangler
-.alchemy
 
 # Environment & local files
 .env*
@@ -36,28 +18,11 @@
 *.local
 
 # Logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-*.log*
+*.log
 
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
-
-# IDE
-.vscode/*
-!.vscode/extensions.json
-.idea
-
-# Other
-dev-dist
-
-.wrangler
-.dev.vars*
-
-.open-next
 
 # Written by `next build` (Next.js 16.3+)
 AGENTS.md

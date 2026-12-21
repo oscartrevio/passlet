@@ -6,14 +6,14 @@ body:
     id: version
     attributes:
       label: passlet version
-      placeholder: 1.2.3
+      placeholder: 4.1.0
     validations:
       required: true
   - type: input
     id: runtime
     attributes:
       label: Runtime and version
-      placeholder: Node 22.11.0
+      placeholder: Node 24.x
     validations:
       required: true
   - type: dropdown
