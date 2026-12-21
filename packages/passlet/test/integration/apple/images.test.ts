@@ -243,9 +243,8 @@ describe("downloads", () => {
   it("downloads every resolution of an image at once", async () => {
     let inFlight = 0;
     let mostInFlight = 0;
-    // Promise.withResolvers requires Node 22+; passlet tests run on Node 20.19.
+    // Promise.withResolvers requires Node 22+; passlet engines floor is Node 20.19.
     let openGate = () => {};
-    // oxlint-disable-next-line promise/avoid-new -- deferred gate for concurrent fetch test
     const gate = new Promise<void>((resolve) => {
       openGate = resolve;
     });

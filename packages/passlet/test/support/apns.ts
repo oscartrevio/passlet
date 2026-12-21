@@ -1,7 +1,7 @@
 // A local stand-in for APNs over HTTP/2 with TLS client certificates. Tests
 // redirect `node:http2`'s `connect` to it with:
 //
-//   const apnsRoute = vi.hoisted(() => ({ ca: "", ciphers: "", origin: "" }));
+//   const apnsRoute = vi.hoisted(() => ({ ca: "", origin: "" }));
 //   vi.mock("node:http2", async (importOriginal) => {
 //     const http2 = await importOriginal<typeof Http2>();
 //     return { ...http2, connect: (_: string, options: SecureClientSessionOptions) =>
@@ -44,13 +44,8 @@ export type Reply =
 /** Where the redirected `connect` goes, and the TLS settings it needs there. */
 export interface ApnsRoute {
   ca: string;
-  ciphers: string;
   origin: string;
 }
-
-// The generated Pass Type ID chain uses 1024-bit keys, which OpenSSL's default
-// security level refuses for TLS.
-const CIPHERS = "DEFAULT@SECLEVEL=0";
 
 export interface ApnsStandIn {
   close(): Promise<void>;
@@ -95,7 +90,6 @@ export async function startApns(
   const server = createSecureServer({
     ...serverIdentity,
     ca: clientCa,
-    ciphers: CIPHERS,
     requestCert: true,
     rejectUnauthorized: true,
     // Apple: "don't assume a specific number of streams". A limit of one
@@ -156,7 +150,6 @@ export async function startApns(
   const { port } = server.address() as AddressInfo;
   const origin = `https://127.0.0.1:${port}`;
   route.ca = serverIdentity.cert;
-  route.ciphers = CIPHERS;
   route.origin = origin;
   return {
     async close() {
@@ -172,8 +165,7 @@ export async function startApns(
       if (received.length >= count) {
         return;
       }
-      // Promise.withResolvers requires Node 22+; passlet tests run on Node 20.19.
-      // oxlint-disable-next-line promise/avoid-new -- wait for N HTTP/2 streams on Node 20+
+      // Promise.withResolvers requires Node 22+; passlet engines floor is Node 20.19.
       await new Promise<void>((resolve) => {
         const onEnd = () => {
           if (received.length >= count) {

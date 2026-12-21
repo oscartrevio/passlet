@@ -1,5 +1,5 @@
 // Fails when the published ESM bundle outgrows its byte budget, so size
-// regressions show up in CI. Run `pnpm build` first. Lower the budget when the
+// regressions show up in CI. Run `bun --filter passlet build` first. Lower the budget when the
 // bundle shrinks; raise it only on purpose.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";

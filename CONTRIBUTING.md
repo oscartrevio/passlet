@@ -4,7 +4,7 @@ Passlet is still early, and there's a lot of room to shape it. Whether it's a bu
 
 ## Setup
 
-Prerequisites: Bun 1.5+, and Node.js 22.18+ (for verifying the Node runtime matrix and publishing). CI tests the library on the two `engines` floors, Node 20.19 and 22.12, and on Node 24 and 26.
+Prerequisites: Bun 1.5+, and Node.js 24+ (for Node runtime tests and publishing). CI tests the library on Node 24 and Bun.
 
 ```bash
 git clone https://github.com/oscartrevio/passlet.git
@@ -17,8 +17,7 @@ Library work needs no build: tests and type checks run against `packages/passlet
 ### Commands
 
 ```bash
-bun run dev          # development mode
-bun run dev:web      # web app only
+bun run dev          # start the Next.js site in development mode
 bun run check-types  # type checking with bun check
 bun run check        # lint and format check with bun lint + bun fmt (Ultracite presets + plugins; what CI runs)
 bun run fix          # bun lint --fix + bun fmt
@@ -60,8 +59,6 @@ Benchmarks sign with 2048-bit keys, like real certificates. Timings on shared ma
 passlet/
 ├── apps/web/             # Next.js site
 ├── packages/passlet/     # Core library
-├── packages/ui/          # Shared UI components
-├── packages/config/      # Shared configuration
 └── examples/             # Express, Hono and Next.js servers; CI type-checks them against each commit
 ```
 

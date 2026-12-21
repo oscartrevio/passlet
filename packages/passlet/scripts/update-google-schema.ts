@@ -1,7 +1,7 @@
 // Regenerates test/support/google-discovery.json, the oracle the Google tests
 // check request bodies against, from Google's Wallet Objects discovery
-// document. Run from packages/passlet, then format:
-//   node scripts/update-google-schema.ts && pnpm biome format --write test/support/google-discovery.json
+// document. Run from the repo root:
+//   bun --filter passlet update-google-schema
 // Keeps only the schemas reachable from the resources passlet writes, and of
 // each property only what the oracle checks: its type, its schema reference,
 // its allowed enum values (deprecated aliases dropped) and whether Google

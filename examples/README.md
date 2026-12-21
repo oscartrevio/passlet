@@ -20,8 +20,8 @@ Each one does exactly two things:
 ```bash
 cd examples/hono          # or nextjs / express
 cp .env.example .env      # fill in your credentials
-pnpm install
-pnpm dev
+npm install
+npm run dev
 open http://localhost:3000/passes/user-123/google
 ```
 

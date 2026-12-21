@@ -1,4 +1,4 @@
-// Run with `pnpm -F passlet bench`. Timings on shared machines are noisy, so
+// Run with `bun --filter passlet bench`. Timings on shared machines are noisy, so
 // compare runs locally with `--outputJson` / `--compare`, never in CI.
 import { randomBytes } from "node:crypto";
 

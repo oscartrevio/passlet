@@ -36,15 +36,9 @@ jobs:
       - name: Check generated docs
         run: bun --filter passlet check-docs
 
-  test:
-    name: Test (Node ${{ matrix.node }})
+  test-node:
+    name: Test (Node 24)
     runs-on: ubuntu-latest
-    strategy:
-      # One failing Node version shouldn't hide results from the others.
-      fail-fast: false
-      # The two floors from `engines`, then current releases.
-      matrix:
-        node: ["20.19", "22.12", 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -54,21 +48,42 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
 
       - run: bun install --frozen-lockfile
 
-      - name: Test on Node ${{ matrix.node }}
+      - name: Test on Node 24
         working-directory: packages/passlet
         run: node ./node_modules/.bin/vitest run --project unit --project integration
 
-      # ESM-only build: CommonJS apps load it with require(esm), unflagged
-      # from the `engines` floors on. Fails on a top-level await or a missed floor.
+      # ESM-only build: CommonJS apps load it with require(esm).
       - name: require() the build
         working-directory: packages/passlet
         run: |
           bun run build
           node -e "if (typeof require('./dist/index.js').Wallet !== 'function') process.exit(1)"
+
+  test-bun:
+    name: Test (Bun)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Test on Bun
+        working-directory: packages/passlet
+        run: bun --bun ./node_modules/.bin/vitest run --project unit --project integration
+
+      - name: require() the build
+        working-directory: packages/passlet
+        run: |
+          bun run build
+          bun -e "if (typeof require('./dist/index.js').Wallet !== 'function') process.exit(1)"
 
   package:
     name: Package

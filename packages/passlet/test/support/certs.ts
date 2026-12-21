@@ -1,4 +1,4 @@
-// 1024-bit RSA keys keep test fixtures fast; never use in production.
+// Self-signed test certificate chains; never use in production.
 import { randomUUID } from "node:crypto";
 
 import { createIssued, createSelfSigned } from "./x509";
@@ -18,7 +18,6 @@ function options(commonName: string): SelfSignedOptions {
   const notBefore = new Date();
   return {
     commonName,
-    modulusLength: 1024,
     notBefore,
     notAfter: new Date(notBefore.getTime() + YEAR_MS),
   };
