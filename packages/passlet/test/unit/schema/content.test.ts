@@ -62,6 +62,66 @@ describe("content validation through create()", () => {
       [["google", "rotatingBarcode", "valuePattern"]],
     ],
     [
+      "a rotating barcode without TOTP parameters",
+      {
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            totpDetails: { parameters: [] },
+          },
+        },
+      },
+      [["google", "rotatingBarcode", "totpDetails", "parameters"]],
+    ],
+    [
+      "a rotating barcode with a non-numeric period",
+      {
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            totpDetails: { ...rotating.totpDetails, periodMillis: "soon" },
+          },
+        },
+      },
+      [["google", "rotatingBarcode", "totpDetails", "periodMillis"]],
+    ],
+    [
+      "a rotating barcode with a zero period",
+      {
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            totpDetails: { ...rotating.totpDetails, periodMillis: "0" },
+          },
+        },
+      },
+      [["google", "rotatingBarcode", "totpDetails", "periodMillis"]],
+    ],
+    [
+      "a rotating barcode with a negative period",
+      {
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            totpDetails: { ...rotating.totpDetails, periodMillis: "-30000" },
+          },
+        },
+      },
+      [["google", "rotatingBarcode", "totpDetails", "periodMillis"]],
+    ],
+    [
+      "a rotating barcode pattern without a TOTP placeholder",
+      {
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            valuePattern: "https://example.com/code",
+          },
+        },
+      },
+      [["google", "rotatingBarcode", "valuePattern"]],
+    ],
+    [
       "a TOTP value longer than 8 digits",
       {
         google: {
@@ -137,6 +197,24 @@ describe("content validation through create()", () => {
   ])("accepts %s as validFrom and expiresAt", async (date) => {
     await expect(
       template.create({ serialNumber: "s-1", validFrom: date, expiresAt: date })
+    ).resolves.toEqual({ apple: null, google: null });
+  });
+
+  it("accepts a rotating barcode placeholder indexed by parameter", async () => {
+    await expect(
+      template.create({
+        serialNumber: "s-1",
+        google: {
+          rotatingBarcode: {
+            ...rotating,
+            valuePattern: "https://example.com/{totp_value_0}",
+            totpDetails: {
+              ...rotating.totpDetails,
+              periodMillis: "60000",
+            },
+          },
+        },
+      })
     ).resolves.toEqual({ apple: null, google: null });
   });
 

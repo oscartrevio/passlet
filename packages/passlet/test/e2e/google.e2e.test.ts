@@ -209,7 +209,15 @@ describe.skipIf(!process.env.GOOGLE_ISSUER_ID)(
         state: googleEnum("ACTIVE"),
         loyaltyPoints: { balance: { string: "777" } },
         textModulesData: expect.arrayContaining([
-          expect.objectContaining({ id: "tier", body: "Platinum" }),
+          expect.objectContaining({
+            id: "tier",
+            localizedBody: expect.objectContaining({
+              defaultValue: expect.objectContaining({ value: "Platinum" }),
+              translatedValues: [
+                expect.objectContaining({ language: "es", value: "Oro" }),
+              ],
+            }),
+          }),
         ]),
       });
 

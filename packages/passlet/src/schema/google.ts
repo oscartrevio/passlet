@@ -356,8 +356,10 @@ export interface RotatingBarcode {
   /** Defaults to `"QR_CODE"`. */
   type?: "QR_CODE" | "PDF_417";
   /**
-   * The value with its rotating placeholder, `{totp_value_hex}` or
-   * `{totp_value_decimal}`: `"https://example.com/redeem/{totp_value_hex}"`.
+   * The value with its rotating placeholder, `{totp_value_n}` for parameter
+   * index `n` (or `{totp_value_hex}` / `{totp_value_decimal}`):
+   * `"https://example.com/redeem/{totp_value_0}"`.
+   * https://developers.google.com/wallet/reference/rest/v1/RotatingBarcode
    */
   valuePattern: string;
 }
@@ -370,19 +372,42 @@ interface ParsedRotatingBarcode extends RotatingBarcode {
   type: "QR_CODE" | "PDF_417";
 }
 
+// valuePattern substitutes the TOTP value at `{totp_value_n}` (or the
+// `{totp_value_hex}` / `{totp_value_decimal}` forms), and the timestamp
+// substitutions. A pattern with no TOTP placeholder never rotates a secret.
+// https://developers.google.com/wallet/reference/rest/v1/RotatingBarcode
+const TOTP_VALUE_PLACEHOLDER_RE = /\{totp_value_(?:hex|decimal|\d+)\}/;
+// periodMillis is an int64 string; zero or a negative interval is invalid.
+const PERIOD_MILLIS_RE = /^0*[1-9]\d*$/;
+
 const rotatingBarcode = object<ParsedRotatingBarcode>({
   type: withDefault(picklist(["QR_CODE", "PDF_417"]), () => "QR_CODE"),
-  valuePattern: nonEmpty,
+  valuePattern: refine(nonEmpty, (value) =>
+    TOTP_VALUE_PLACEHOLDER_RE.test(value)
+      ? undefined
+      : 'must include a TOTP placeholder like "{totp_value_0}"'
+  ),
   totpDetails: object<ParsedRotatingBarcode["totpDetails"]>({
-    periodMillis: withDefault(string, () => "30000"),
+    periodMillis: withDefault(
+      refine(string, (value) =>
+        PERIOD_MILLIS_RE.test(value)
+          ? undefined
+          : 'must be a positive whole number of milliseconds, like "30000"'
+      ),
+      () => "30000"
+    ),
     algorithm: withDefault(picklist(["TOTP_SHA1"]), () => "TOTP_SHA1"),
-    parameters: array(
-      object<TotpParameter>({
-        key: string,
-        valueLength: refine(integer, (value) =>
-          value >= 1 && value <= 8 ? undefined : "must be from 1 to 8"
-        ),
-      })
+    parameters: refine(
+      array(
+        object<TotpParameter>({
+          key: string,
+          valueLength: refine(integer, (value) =>
+            value >= 1 && value <= 8 ? undefined : "must be from 1 to 8"
+          ),
+        })
+      ),
+      (parameters) =>
+        parameters.length === 0 ? "must have at least one entry" : undefined
     ),
   }),
   renderEncoding: optional(picklist(["UTF_8"])),

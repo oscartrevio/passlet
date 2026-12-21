@@ -2,7 +2,7 @@ import { WalletError } from "../errors";
 import { fieldValue, fieldValueByKey } from "../field";
 import type { ParsedContent } from "../schema/content";
 import type { GoogleTransitOptions } from "../schema/google";
-import type { FieldDef } from "../schema/parts";
+import type { FieldDef, Locales } from "../schema/parts";
 import type { ParsedTemplate } from "../schema/template";
 import {
   buildAppLinkData,
@@ -65,8 +65,11 @@ function flightObjectFields(
   return {
     passengerName,
     reservationInfo: { confirmationCode: serialNumber },
-    boardingAndSeatingInfo:
-      seatNumber === undefined ? undefined : { seatNumber },
+    // Google owns the other boardingAndSeatingInfo fields (boardingGroup,
+    // sequenceNumber, ...), so the managed key is stated on its own: a PATCH
+    // clears only seatNumber and keeps what Google stored.
+    // https://developers.google.com/wallet/reference/rest/v1/BoardingAndSeatingInfo
+    boardingAndSeatingInfo: { seatNumber },
   };
 }
 
@@ -96,9 +99,11 @@ function transitObjectFields(
     // The REST API rejects passengerNames without it ("passenger_type must
     // be set if passenger_names is set"); passlet issues one pass per person.
     passengerType: passengerNames ? "SINGLE_PASSENGER" : undefined,
-    ticketLeg: Object.values(ticketLeg).some((v) => v !== undefined)
-      ? ticketLeg
-      : undefined,
+    // TicketLeg also carries platform, carriage, station codes and seats that
+    // Google or the operator owns. Stating only passlet's fields lets a PATCH
+    // clear them without dropping the rest.
+    // https://developers.google.com/wallet/reference/rest/v1/TicketLeg
+    ticketLeg,
   };
 }
 
@@ -155,18 +160,16 @@ function verticalObjectFields(
     }
     case "eventTicket": {
       // seat/row/section/gate render in dedicated ticket slots. Every slot is
-      // stated, so an update clears one that no longer has a value.
+      // stated, so an update clears one that no longer has a value, while the
+      // parent object keeps any other fields Google stores on it.
+      // https://developers.google.com/wallet/reference/rest/v1/EventSeat
       const seatInfo = Object.fromEntries(
         EVENT_SEAT_KEYS.map((key) => {
           const value = take(key);
           return [key, value === undefined ? undefined : localized(value)];
         })
       );
-      return {
-        seatInfo: Object.values(seatInfo).some((v) => v !== undefined)
-          ? seatInfo
-          : undefined,
-      };
+      return { seatInfo };
     }
     case "boardingPass": {
       // Senders may pass `values.passengerName` without a template field, so
@@ -183,6 +186,10 @@ function verticalObjectFields(
       return {
         // Google requires cardNumber; the serial number stands in.
         cardNumber: take("cardNumber") ?? content.serialNumber,
+        // Google renders pin in its own PIN slot; keeping it out of the text
+        // modules avoids showing it twice.
+        // https://developers.google.com/wallet/reference/rest/v1/GiftCardObject
+        pin: take("pin"),
         balance:
           balance === undefined
             ? undefined
@@ -215,7 +222,8 @@ function verticalObjectFields(
 function buildTextModules(
   fields: readonly FieldDef[],
   values: Readonly<Record<string, string | null>>,
-  rendered: ReadonlySet<string>
+  rendered: ReadonlySet<string>,
+  locales: Locales | undefined
 ) {
   const primary = fields.find((f) => f.slot === "primary");
   const ordered = primary
@@ -223,9 +231,29 @@ function buildTextModules(
     : fields;
   const modules = ordered.flatMap((f) => {
     const body = rendered.has(f.key) ? undefined : fieldValue(f, values);
-    return body === undefined
-      ? []
-      : [{ header: f.label ?? f.key, body, id: f.key }];
+    if (body === undefined) {
+      return [];
+    }
+    const header = f.label ?? f.key;
+    // "name" is reserved for the pass title, as on Apple; every other field
+    // key translates its label and "<key>_value" translates the rendered value.
+    // https://developers.google.com/wallet/reference/rest/v1/TextModuleData
+    const headerTranslations =
+      f.key === "name" ? undefined : translationsFor(f.key, locales);
+    const bodyTranslations = translationsFor(`${f.key}_value`, locales);
+    return [
+      {
+        header,
+        body,
+        id: f.key,
+        ...(headerTranslations && {
+          localizedHeader: localized(header, headerTranslations),
+        }),
+        ...(bodyTranslations && {
+          localizedBody: localized(body, bodyTranslations),
+        }),
+      },
+    ];
   });
   return modules.length > 0 ? modules : undefined;
 }
@@ -283,6 +311,11 @@ export function buildObjectBody(
     // these with the class-level modules of the same name.
     ...buildModuleData(content.google),
     ...verticalFields,
-    textModulesData: buildTextModules(template.fields, values, rendered),
+    textModulesData: buildTextModules(
+      template.fields,
+      values,
+      rendered,
+      template.locales
+    ),
   };
 }

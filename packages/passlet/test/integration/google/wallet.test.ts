@@ -224,6 +224,29 @@ describe("create", () => {
 
   // Two processes can both find the class missing; the later insert gets 409
   // because the class now exists.
+  it("caches classes separately for each vertical so templates sharing an id do not collide", async () => {
+    const stub = stubGoogleFetch();
+    const target = wallet();
+    const id = "shared-id";
+    const sharedClass = `${ISSUER_ID}.${id}`;
+
+    await walletTemplate(target, { ...loyalty.pass, id }).create(
+      loyalty.create
+    );
+    await walletTemplate(target, { ...giftCard.pass, id }).create(
+      giftCard.create
+    );
+
+    expect(sent(stub)).toEqual([
+      `GET /loyaltyClass/${sharedClass}`,
+      "POST /loyaltyClass",
+      "POST /loyaltyObject",
+      `GET /giftCardClass/${sharedClass}`,
+      "POST /giftCardClass",
+      "POST /giftCardObject",
+    ]);
+  });
+
   it("accepts a class insert conflict as the class another process created", async () => {
     const stub = stubGoogleFetch(({ method, path }) =>
       method === "POST" && path === "/loyaltyClass"
@@ -541,6 +564,25 @@ describe("update", () => {
     );
   });
 
+  it("clears only a flight's seat number, keeping Google-owned boarding fields", async () => {
+    const stub = stubGoogleFetch();
+    await walletServing({
+      "flight-001": {
+        ...boardingPass,
+        create: {
+          ...boardingPass.create,
+          values: { ...boardingPass.create.values, seat: null },
+        },
+      },
+    }).update("flight-001");
+
+    const patch = stub.body("PATCH", "flight-001");
+    expect(patch).toMatchObject({
+      boardingAndSeatingInfo: { seatNumber: null },
+    });
+    expect(patch.boardingAndSeatingInfo).not.toBeNull();
+  });
+
   it("clears values that became null", async () => {
     const stub = stubGoogleFetch();
     await walletServing({
@@ -678,6 +720,32 @@ describe("publish", () => {
     expect(Object.values(stub.body("POST", "/loyaltyClass"))).not.toContain(
       null
     );
+  });
+
+  it("retries the patch when a concurrent insert wins the class creation race", async () => {
+    let patches = 0;
+    const stub = stubGoogleFetch(({ method }) => {
+      if (method === "PATCH") {
+        patches += 1;
+        return patches === 1
+          ? googleError(404, "Not found")
+          : Response.json({});
+      }
+      return method === "POST" ? googleError(409, "Already exists") : undefined;
+    });
+
+    await walletTemplate(wallet(), loyalty.pass).publish();
+
+    expect(sent(stub)).toEqual([
+      `PATCH /loyaltyClass/${LOYALTY_CLASS}`,
+      "POST /loyaltyClass",
+      `PATCH /loyaltyClass/${LOYALTY_CLASS}`,
+    ]);
+    expect(stub.requests.at(-1)?.body).toMatchObject({
+      id: LOYALTY_CLASS,
+      programName: loyalty.pass.name,
+      reviewStatus: "UNDER_REVIEW",
+    });
   });
 
   it("marks the class known, so later creates skip the class check", async () => {

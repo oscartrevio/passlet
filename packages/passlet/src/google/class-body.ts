@@ -106,10 +106,12 @@ function verticalClassFields(template: ParsedTemplate) {
           template.name,
           translationsFor("name", template.locales)
         ),
-        // EventDateTime uses the UTC offset to resolve the instant.
-        dateTime: template.startsAt
-          ? { start: template.startsAt, end: template.endsAt }
-          : undefined,
+        // EventDateTime uses the UTC offset to resolve the instant and also
+        // carries Google-owned fields (doorsOpen, doorsOpenLabel, ...), so
+        // only passlet's start/end are stated: a PATCH clears them without
+        // wiping the rest.
+        // https://developers.google.com/wallet/reference/rest/v1/EventDateTime
+        dateTime: { start: template.startsAt, end: template.endsAt },
         // Google requires both name and address when venue is present
         venue: template.venue
           ? {
