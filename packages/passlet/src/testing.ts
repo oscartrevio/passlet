@@ -19,7 +19,7 @@ import type {
 
 /** Options for {@link createTestAppleCredentials}. */
 export interface TestAppleCredentialsOptions {
-  /** RSA key size in bits; defaults to `1024` for fast tests. */
+  /** RSA key size in bits; defaults to `2048` for OpenSSL 3 and Bun TLS compatibility. */
   modulusLength?: number;
   /** Certificate validity window; defaults to 1 year from now. */
   notAfter?: Date;
@@ -145,7 +145,7 @@ export function createTestAppleCredentials(
   const teamId = options.teamId ?? "TEST123456";
   const notBefore = options.notBefore ?? new Date(Date.now() - 60_000);
   const notAfter = options.notAfter ?? new Date(notBefore.getTime() + YEAR_MS);
-  const modulusLength = options.modulusLength ?? 1024;
+  const modulusLength = options.modulusLength ?? 2048;
   const validity = { modulusLength, notBefore, notAfter };
 
   const wwdr = issueCert(buildName({ cn: "Test Apple WWDR CA" }), validity, {

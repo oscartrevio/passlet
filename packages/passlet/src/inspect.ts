@@ -1,6 +1,7 @@
 import { hash, verify, X509Certificate } from "node:crypto";
 import { crc32, inflateRawSync } from "node:zlib";
 
+import { subjectAttribute } from "./apple/utils";
 import { WalletError } from "./errors";
 import type { WalletValidationIssue } from "./errors";
 import { parseUnknownContent } from "./schema/content";
@@ -262,19 +263,6 @@ function decodeOid(node: DerNode): string {
   return arcs.join(".");
 }
 
-function subjectAttr(
-  cert: X509Certificate,
-  key: "UID" | "OU"
-): string | undefined {
-  const prefix = `${key}=`;
-  for (const line of cert.subject.split("\n")) {
-    if (line.startsWith(prefix)) {
-      return line.slice(prefix.length);
-    }
-  }
-  return undefined;
-}
-
 interface ParsedSignedAttrs {
   hasContentType: boolean;
   messageDigestHex?: string;
@@ -422,8 +410,8 @@ function inspectSignature(
       ? {
           subject: signerCert.subject,
           issuer: signerCert.issuer,
-          passTypeIdentifier: subjectAttr(signerCert, "UID"),
-          teamId: subjectAttr(signerCert, "OU"),
+          passTypeIdentifier: subjectAttribute(signerCert, "UID"),
+          teamId: subjectAttribute(signerCert, "OU"),
           validFrom: signerCert.validFrom,
           validTo: signerCert.validTo,
           expired,
@@ -448,14 +436,13 @@ const PASS_STYLE_KEYS = [
   "posterGeneric",
 ] as const;
 
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function parseJsonObject(bytes: Uint8Array): Record<string, unknown> | null {
   const parsed: unknown = JSON.parse(decoder.decode(bytes));
-  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-    // SAFETY: Verified non-null, non-array JSON object above.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- narrowed JSON object
-    return parsed as Record<string, unknown>;
-  }
-  return null;
+  return isJsonObject(parsed) ? parsed : null;
 }
 
 function checkPassJson(

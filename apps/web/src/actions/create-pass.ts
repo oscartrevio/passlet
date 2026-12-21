@@ -1,24 +1,17 @@
 "use server";
 
 import { headers } from "next/headers";
-import { field, Wallet } from "passlet";
+import { field } from "passlet";
 
 import { COLORS, PATTERNS } from "@/lib/data";
 import type { ColorValue, PatternType } from "@/lib/data";
 import type { StripImages } from "@/lib/patterns";
 import { checkRateLimit, recordPassCreated } from "@/lib/rate-limit";
 import { SITE_MANIFEST } from "@/lib/site";
+import { getWallet } from "@/lib/wallet";
 import type { WalletProvider } from "@/types/pass";
 
 import { version } from "../../../../packages/passlet/package.json";
-
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Missing environment variable: ${name}`);
-  }
-  return value;
-}
 
 interface CreatePassInput {
   banner?: StripImages;
@@ -39,26 +32,6 @@ interface CreatePassResult {
 
 const APPLE_ICON_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7nWJ0AAAAASUVORK5CYII=";
-
-// Read credentials per action; a module-scope failure would break every bundled action.
-function appleCredentials() {
-  return {
-    passTypeIdentifier: requiredEnv("APPLE_PASS_TYPE_IDENTIFIER"),
-    teamId: requiredEnv("APPLE_TEAM_ID"),
-    signerCert: requiredEnv("APPLE_SIGNER_CERT"),
-    signerKey: requiredEnv("APPLE_SIGNER_KEY"),
-    wwdr: requiredEnv("APPLE_WWDR"),
-  };
-}
-
-function googleCredentials() {
-  return {
-    issuerId: requiredEnv("GOOGLE_ISSUER_ID"),
-    clientEmail: requiredEnv("GOOGLE_CLIENT_EMAIL"),
-    privateKey: requiredEnv("GOOGLE_PRIVATE_KEY"),
-  };
-}
-
 export async function createPassAction(
   input: CreatePassInput
 ): Promise<CreatePassResult> {
@@ -74,11 +47,7 @@ export async function createPassAction(
     );
   }
 
-  const wallet = new Wallet(
-    input.provider === "apple"
-      ? { apple: appleCredentials() }
-      : { google: googleCredentials() }
-  );
+  const wallet = getWallet(input.provider);
 
   const color = COLORS.find((c) => c.value === input.colorValue);
   const pattern = PATTERNS.find((p) => p.value === input.pattern);

@@ -153,4 +153,10 @@ describe("passlet CLI", () => {
       status: 400,
     });
   });
+
+  it("returns exit code 2 for unknown CLI flags", async () => {
+    const res = await runCli(["doctor", "--unknown-flag"]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain("--unknown-flag");
+  });
 });

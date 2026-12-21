@@ -22,6 +22,7 @@ import {
   time,
   tlv,
 } from "./der";
+import { subjectAttribute } from "./utils";
 
 /**
  * Apple signing credentials, parsed, cross-checked and ready to sign: the Pass
@@ -79,24 +80,6 @@ function parseCertificate(
   } catch (error) {
     throw new WalletError(code, undefined, { cause: error });
   }
-}
-
-/**
- * Reads an attribute from `X509Certificate.subject`, which Node formats as one
- * `SHORTNAME=value` per line. Apple puts the Pass Type ID in `UID` and the
- * Team ID in `OU`.
- */
-function subjectAttribute(
-  cert: X509Certificate,
-  name: "OU" | "UID"
-): string | undefined {
-  const prefix = `${name}=`;
-  for (const line of cert.subject.split("\n")) {
-    if (line.startsWith(prefix)) {
-      return line.slice(prefix.length);
-    }
-  }
-  return undefined;
 }
 
 /**

@@ -2,6 +2,7 @@
 import { createPrivateKey, X509Certificate } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { parseArgs as parseCliArgs, parseEnv } from "node:util";
 
 import { parseSigningIdentity, unescapePem } from "./apple/signature";
 import { WALLET_ERROR_CODES, WalletError } from "./errors";
@@ -16,90 +17,6 @@ interface DoctorCheck {
   detail: string;
   name: string;
   status: "ok" | "warn" | "error" | "skip";
-}
-
-function parseArgs(argv: string[]) {
-  const flags = new Set<string>();
-  const positionals: string[] = [];
-  const values = new Map<string, string>();
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === undefined) {
-      continue;
-    }
-    if (arg === "--json" || arg === "--help" || arg === "-h") {
-      flags.add(arg);
-    } else if (arg === "--env" || arg === "--content") {
-      const next = argv[i + 1];
-      if (next) {
-        values.set(arg, next);
-        i++;
-      }
-    } else {
-      positionals.push(arg);
-    }
-  }
-  return { flags, positionals, values };
-}
-
-const ENV_KEY_RE = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
-
-interface ParsedEnvEntry {
-  key?: string;
-  next: number;
-  value?: string;
-}
-
-function parseEnvEntry(text: string, start: number): ParsedEnvEntry {
-  const lineEnd = text.indexOf("\n", start);
-  const end = lineEnd === -1 ? text.length : lineEnd;
-  const nextLine = lineEnd === -1 ? text.length : lineEnd + 1;
-  const trimmed = text.slice(start, end).trimStart();
-  const match = ENV_KEY_RE.exec(trimmed);
-  if (!match || trimmed.startsWith("#")) {
-    return { next: nextLine };
-  }
-  const [, key] = match;
-  let valStart = text.indexOf("=", start) + 1;
-  while (
-    valStart < text.length &&
-    (text[valStart] === " " || text[valStart] === "\t")
-  ) {
-    valStart++;
-  }
-  const quote = text[valStart];
-  if (quote === '"' || quote === "'") {
-    const closeIdx = text.indexOf(quote, valStart + 1);
-    if (closeIdx !== -1) {
-      const afterClose = text.indexOf("\n", closeIdx + 1);
-      return {
-        key,
-        next: afterClose === -1 ? text.length : afterClose + 1,
-        value: text.slice(valStart + 1, closeIdx),
-      };
-    }
-  }
-  const rawVal = text.slice(valStart, end);
-  const commentIdx = rawVal.indexOf("#");
-  return {
-    key,
-    next: nextLine,
-    value: (commentIdx === -1 ? rawVal : rawVal.slice(0, commentIdx)).trim(),
-  };
-}
-
-function loadEnvFile(filePath: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const text = readFileSync(filePath, "utf-8");
-  let index = 0;
-  while (index < text.length) {
-    const entry = parseEnvEntry(text, index);
-    if (entry.key !== undefined && entry.value !== undefined) {
-      out.set(entry.key, entry.value);
-    }
-    index = entry.next;
-  }
-  return out;
 }
 
 function printHelp(): void {
@@ -254,14 +171,11 @@ function cmdValidate(
   return result.ok ? 0 : 1;
 }
 
-function resolveFileEnv(envPath: string | undefined): Map<string, string> {
-  if (envPath && existsSync(envPath)) {
-    return loadEnvFile(path.resolve(envPath));
+function resolveFileEnv(envPath = ".env"): Record<string, string | undefined> {
+  if (!existsSync(envPath)) {
+    return {};
   }
-  if (!envPath && existsSync(".env")) {
-    return loadEnvFile(path.resolve(".env"));
-  }
-  return new Map();
+  return parseEnv(readFileSync(path.resolve(envPath), "utf-8"));
 }
 
 function checkAppleEnv(env: (key: string) => string): DoctorCheck {
@@ -394,7 +308,7 @@ async function cmdDoctor(
     if (proc) {
       return proc;
     }
-    return fileEnv.get(key) ?? "";
+    return fileEnv[key] ?? "";
   };
   const checks: DoctorCheck[] = [checkAppleEnv(env), checkGoogleEnv(env)];
   const googleLogo = env("GOOGLE_LOGO_URL");
@@ -455,11 +369,30 @@ function cmdErrors(code: string | undefined, asJson: boolean): number {
 
 /** Runs the passlet CLI with the given arguments and returns its exit code. */
 export function runCli(argv: string[]): Promise<number> {
-  const { flags, positionals, values } = parseArgs(argv);
-  const [command, arg] = positionals;
-  const asJson = flags.has("--json");
+  let parsed: ReturnType<typeof parseCliArgs>;
+  try {
+    parsed = parseCliArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        content: { type: "string" },
+        env: { type: "string" },
+        help: { type: "boolean", short: "h", default: false },
+        json: { type: "boolean", default: false },
+      },
+    });
+  } catch (error) {
+    process.stderr.write(
+      `${error instanceof Error ? error.message : String(error)}\n`
+    );
+    printHelp();
+    return Promise.resolve(2);
+  }
 
-  if (!command || flags.has("--help") || flags.has("-h")) {
+  const [command, arg] = parsed.positionals;
+  const asJson = Boolean(parsed.values.json);
+
+  if (!command || parsed.values.help) {
     printHelp();
     return Promise.resolve(0);
   }
@@ -467,10 +400,16 @@ export function runCli(argv: string[]): Promise<number> {
     return Promise.resolve(cmdInspect(arg, asJson));
   }
   if (command === "validate") {
-    return Promise.resolve(cmdValidate(arg, values.get("--content"), asJson));
+    const contentFile =
+      typeof parsed.values.content === "string"
+        ? parsed.values.content
+        : undefined;
+    return Promise.resolve(cmdValidate(arg, contentFile, asJson));
   }
   if (command === "doctor") {
-    return cmdDoctor(values.get("--env"), asJson);
+    const envFile =
+      typeof parsed.values.env === "string" ? parsed.values.env : undefined;
+    return cmdDoctor(envFile, asJson);
   }
   if (command === "errors") {
     return Promise.resolve(cmdErrors(arg, asJson));
