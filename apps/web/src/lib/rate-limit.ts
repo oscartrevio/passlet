@@ -1,6 +1,8 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
+import type { WalletProvider } from "@/types/pass";
+
 // Upstash's Vercel integration uses either prefix.
 const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
 const token =
@@ -27,25 +29,32 @@ export async function checkRateLimit(identifier: string): Promise<boolean> {
 }
 
 const TOTAL_KEY = "passlet:total";
-const MEMBERS_KEY = "passlet:members";
 const PROVIDERS_KEY = "passlet:providers";
+const DESIGNS_KEY = "passlet:designs";
+
+export interface PassCreatedMetadata {
+  color: string;
+  pattern: string;
+  provider: WalletProvider;
+}
 
 /**
- * Usage counters in Upstash:
- * GET passlet:total; ZREVRANGE passlet:members 0 -1 WITHSCORES; HGETALL passlet:providers.
+ * Usage counters in Upstash (no member PII is stored):
+ * GET passlet:total; HGETALL passlet:providers; HGETALL passlet:designs.
  */
-export async function recordPassCreated(
-  memberName: string,
-  provider: string
-): Promise<void> {
+export async function recordPassCreated({
+  color,
+  pattern,
+  provider,
+}: PassCreatedMetadata): Promise<void> {
   if (!redis) {
     return;
   }
   try {
     await Promise.all([
       redis.incr(TOTAL_KEY),
-      redis.zincrby(MEMBERS_KEY, 1, memberName),
       redis.hincrby(PROVIDERS_KEY, provider, 1),
+      redis.hincrby(DESIGNS_KEY, `${color}-${pattern}`, 1),
     ]);
   } catch {
     // Swallow — usage metrics must never break pass creation.

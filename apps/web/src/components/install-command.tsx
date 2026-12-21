@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,12 @@ export function InstallCommand() {
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copied = copyState === "copied";
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timeoutRef.current);
+    },
+    []
+  );
 
   const copy = async () => {
     clearTimeout(timeoutRef.current);

@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { headers } from "next/headers";
 import { field } from "passlet";
 
@@ -32,14 +34,62 @@ interface CreatePassResult {
 
 const APPLE_ICON_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7nWJ0AAAAASUVORK5CYII=";
+
+const MAX_MEMBER_NAME_LENGTH = 64;
+// 512 KB of base64 text per strip slot is far above the real 1x/2x/3x PNGs
+// (rendered by the playground) while keeping request payloads bounded.
+const MAX_BANNER_BASE64_CHARS = 512 * 1024;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47] as const;
+
+function parseProvider(value: unknown): WalletProvider {
+  if (value === "apple" || value === "google") {
+    return value;
+  }
+  throw new Error("Unknown wallet provider.");
+}
+
+function readStripImage(value: unknown, slot: string): Buffer {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`Missing ${slot} image.`);
+  }
+  if (value.length > MAX_BANNER_BASE64_CHARS) {
+    throw new Error(`${slot} image is too large.`);
+  }
+  const bytes = Buffer.from(value, "base64");
+  // Node's base64 decoder is lenient, so check the magic bytes (PNG signature)
+  // explicitly instead of trusting that the text decoded to a real image.
+  if (
+    bytes.length < PNG_SIGNATURE.length ||
+    PNG_SIGNATURE.some((byte, index) => bytes[index] !== byte)
+  ) {
+    throw new Error(`${slot} image must be a PNG.`);
+  }
+  return bytes;
+}
+
+function readBanner(banner: StripImages | undefined) {
+  return banner
+    ? {
+        base: readStripImage(banner.base, "Strip"),
+        retina: readStripImage(banner.retina, "Retina strip"),
+        superRetina: readStripImage(banner.superRetina, "Super Retina strip"),
+      }
+    : undefined;
+}
+
 export async function createPassAction(
   input: CreatePassInput
 ): Promise<CreatePassResult> {
   // Throttle by client IP so the public playground can't be scripted to spam
   // Apple signing (CPU) or the Google Wallet API (writes to the real issuer).
-  const headerList = await headers();
-  const forwarded = headerList.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwarded && forwarded.length > 0 ? forwarded : "anonymous";
+  // Prefer proxy-set headers and the right-most `x-forwarded-for` hop; the
+  // left-most entry is attacker-controlled on many proxies.
+  const hdrs = await headers();
+  const ip =
+    hdrs.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ??
+    hdrs.get("x-real-ip")?.trim() ??
+    hdrs.get("x-forwarded-for")?.split(",").at(-1)?.trim() ??
+    "unknown";
   const allowed = await checkRateLimit(ip);
   if (!allowed) {
     throw new Error(
@@ -47,17 +97,27 @@ export async function createPassAction(
     );
   }
 
-  const wallet = getWallet(input.provider);
+  const provider = parseProvider(input.provider);
 
   const color = COLORS.find((c) => c.value === input.colorValue);
   const pattern = PATTERNS.find((p) => p.value === input.pattern);
   if (!(color && pattern)) {
     throw new Error("Unknown colour or pattern.");
   }
-  const google = input.provider === "google";
-  // Google fetches the hero image itself, so it has to be a public URL on
-  // whichever deployment made the pass.
-  const origin = `${headerList.get("x-forwarded-proto") ?? "https"}://${headerList.get("x-forwarded-host") ?? headerList.get("host")}`;
+
+  const memberName = input.memberName.trim().slice(0, MAX_MEMBER_NAME_LENGTH);
+  if (memberName.length === 0) {
+    throw new Error("Enter a name for the pass.");
+  }
+
+  const strip = readBanner(input.banner);
+  const wallet = getWallet(provider);
+
+  const google = provider === "google";
+  // Google fetches the hero image itself, so pin its origin to the canonical
+  // deployment URL instead of request headers (which a caller can spoof).
+  // Docs: https://developers.google.com/wallet/generic/guides/loyalty
+  const hero = `${SITE_MANIFEST.url}/hero/${color.value}/${pattern.value}`;
 
   const pass = wallet.loyalty({
     // Google keeps the colour and hero on the class, so each design gets one
@@ -100,18 +160,14 @@ export async function createPassAction(
     apple: {
       logoText: "Passlet",
       icon: Buffer.from(APPLE_ICON_BASE64, "base64"),
-      strip: input.banner && {
-        base: Buffer.from(input.banner.base, "base64"),
-        retina: Buffer.from(input.banner.retina, "base64"),
-        superRetina: Buffer.from(input.banner.superRetina, "base64"),
-      },
+      strip,
       foregroundColor: color.text,
       labelColor: color.text,
     },
     google: {
       logo: process.env.GOOGLE_LOGO_URL,
       issuerName: "Passlet",
-      hero: `${origin}/hero/${color.value}/${pattern.value}`,
+      hero,
       links: [
         { uri: SITE_MANIFEST.url, description: "Website" },
         { uri: SITE_MANIFEST.github, description: "GitHub" },
@@ -121,15 +177,16 @@ export async function createPassAction(
     },
   });
 
-  // The prefix keeps these objects apart from anything else on the same
-  // Google issuer; the pass itself only shows the number.
-  const serial = String(Date.now());
+  // Google object IDs only accept alphanumerics and a few punctuation marks,
+  // so use 16 hex chars from a UUID (no hyphens, unlike a timestamp that can
+  // collide under concurrent requests) to keep the serial Google-safe.
+  const serial = randomUUID().replaceAll("-", "").slice(0, 16);
   const serialNumber = `passlet-${serial}`;
   const issued = await pass.create({
     serialNumber,
     values: {
       memberId: input.memberNo,
-      member: input.memberName,
+      member: memberName,
       since: input.since,
       design: `${color.label} · ${pattern.label}`,
       created: input.created,
@@ -143,14 +200,16 @@ export async function createPassAction(
     },
   });
 
-  await recordPassCreated(input.memberName, input.provider);
+  // Only non-identifying design metadata is recorded — never the member name.
+  await recordPassCreated({
+    color: color.value,
+    pattern: pattern.value,
+    provider,
+  });
 
   return {
     appleBytes:
-      input.provider === "apple" && issued.apple
-        ? [...issued.apple]
-        : undefined,
-    googleJwt:
-      input.provider === "google" ? (issued.google ?? undefined) : undefined,
+      provider === "apple" && issued.apple ? [...issued.apple] : undefined,
+    googleJwt: provider === "google" ? (issued.google ?? undefined) : undefined,
   };
 }

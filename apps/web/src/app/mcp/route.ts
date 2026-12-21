@@ -49,6 +49,7 @@ function isJsonRpcRequest(value: unknown): value is JsonRpcRequest {
 }
 
 const PROTOCOL_VERSION = "2025-03-26";
+const MAX_MCP_BODY_BYTES = 131_072;
 
 const TOOLS = [
   {
@@ -143,11 +144,12 @@ function rpcResult(id: string | number | null | undefined, result: unknown) {
 function rpcError(
   id: string | number | null | undefined,
   code: number,
-  message: string
+  message: string,
+  status = 200
 ) {
   return Response.json(
     { jsonrpc: "2.0", id: id ?? null, error: { code, message } },
-    { status: 200, headers: { "Cache-Control": "no-store", ...CORS_HEADERS } }
+    { status, headers: { "Cache-Control": "no-store", ...CORS_HEADERS } }
   );
 }
 
@@ -265,9 +267,27 @@ export function GET() {
 }
 
 export async function POST(request: Request) {
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    const declaredBytes = Number(contentLength);
+    if (Number.isFinite(declaredBytes) && declaredBytes > MAX_MCP_BODY_BYTES) {
+      return rpcError(null, -32_000, "Request body too large", 413);
+    }
+  }
+
+  let bodyText: string;
+  try {
+    bodyText = await request.text();
+  } catch {
+    return rpcError(null, -32_700, "Parse error");
+  }
+  if (Buffer.byteLength(bodyText, "utf-8") > MAX_MCP_BODY_BYTES) {
+    return rpcError(null, -32_000, "Request body too large", 413);
+  }
+
   let raw: unknown;
   try {
-    raw = await request.json();
+    raw = JSON.parse(bodyText);
   } catch {
     return rpcError(null, -32_700, "Parse error");
   }
@@ -278,6 +298,17 @@ export async function POST(request: Request) {
         ? raw.id
         : null;
     return rpcError(rawId, -32_600, "Invalid Request");
+  }
+
+  // Per the MCP Streamable HTTP transport, JSON-RPC notifications (messages
+  // without an `id`, e.g. `notifications/initialized`) get no JSON body, just
+  // HTTP 202 Accepted.
+  // https://modelcontextprotocol.io/specification/2025-03-26/basic/transports#sending-messages-to-the-server
+  if (raw.id === undefined) {
+    return new Response(null, {
+      status: 202,
+      headers: { "Cache-Control": "no-store", ...CORS_HEADERS },
+    });
   }
 
   switch (raw.method) {
