@@ -8,6 +8,9 @@ import type { PassFile } from "./package";
 // An image server that hasn't sent the whole image in ten seconds is stalled;
 // the pass, and any web service request waiting on it, shouldn't wait longer.
 const IMAGE_FETCH_TIMEOUT_MS = 10_000;
+// Pass images are small; a larger response is misconfigured or hostile, and
+// letting it buffer unbounded memory would exhaust a serverless function.
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 // The image slots of Apple's pass, named as the archive files they become.
 // https://developer.apple.com/documentation/walletpasses/creating-the-source-for-a-pass
@@ -36,7 +39,45 @@ async function fetchAsBytes(url: string): Promise<Uint8Array> {
         status: response.status,
       });
     }
-    return new Uint8Array(await response.arrayBuffer());
+    const declared = Number(response.headers.get("content-length"));
+    if (declared > MAX_IMAGE_BYTES) {
+      discardBody(response);
+      throw new WalletError("IMAGE_FETCH_FAILED", "The image exceeds 10 MB.");
+    }
+    const { body } = response;
+    if (!body) {
+      return new Uint8Array(await response.arrayBuffer());
+    }
+    const reader = body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const drain = async (): Promise<void> => {
+      const { done, value } = await reader.read();
+      if (done) {
+        return;
+      }
+      size += value.byteLength;
+      if (size > MAX_IMAGE_BYTES) {
+        await reader.cancel().catch(() => {
+          // The oversized chunk already ends the download.
+        });
+        throw new WalletError("IMAGE_FETCH_FAILED", "The image exceeds 10 MB.");
+      }
+      chunks.push(value);
+      await drain();
+    };
+    try {
+      await drain();
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
   } catch (error) {
     if (error instanceof WalletError) {
       throw error;

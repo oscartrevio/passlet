@@ -209,7 +209,7 @@ export interface AppleWebService {
    */
   onError?: (error: unknown, request: Request) => void;
   /** Messages devices report to `/v1/log`, usually errors with your service. */
-  onLog?: (messages: string[]) => void;
+  onLog?: (messages: string[]) => Promise<void> | void;
   /**
    * Certificate and key for APNs. Default: `signerCert` and `signerKey`.
    * Required with an external `signer`, because APNs needs the private key

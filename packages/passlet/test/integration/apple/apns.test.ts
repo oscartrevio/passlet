@@ -1,6 +1,10 @@
 import { once } from "node:events";
 import type * as Http2 from "node:http2";
-import type { SecureClientSessionOptions } from "node:http2";
+import type {
+  ClientHttp2Session,
+  SecureClientSessionOptions,
+  ServerHttp2Session,
+} from "node:http2";
 import { createSecureServer } from "node:http2";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
@@ -12,7 +16,11 @@ import { WalletError } from "../../../src/errors";
 import { selfSigned, startApns } from "../../support/apns";
 import type { ApnsStandIn } from "../../support/apns";
 
-const apnsRoute = vi.hoisted(() => ({ ca: "", origin: "" }));
+const apnsRoute = vi.hoisted(() => ({
+  ca: "",
+  onSession: undefined as ((session: ClientHttp2Session) => void) | undefined,
+  origin: "",
+}));
 
 // Every connection goes to the local stand-in, whose self-signed certificate
 // is trusted explicitly; real APNs presents a publicly trusted one.
@@ -20,8 +28,14 @@ vi.mock("node:http2", async (importOriginal) => {
   const http2 = await importOriginal<typeof Http2>();
   return {
     ...http2,
-    connect: (_authority: string, options: SecureClientSessionOptions) =>
-      http2.connect(apnsRoute.origin, { ...options, ...apnsRoute }),
+    connect: (_authority: string, options: SecureClientSessionOptions) => {
+      const session = http2.connect(apnsRoute.origin, {
+        ...options,
+        ca: apnsRoute.ca,
+      });
+      apnsRoute.onSession?.(session);
+      return session;
+    },
   };
 });
 
@@ -39,6 +53,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  apnsRoute.onSession = undefined;
   await apns.close();
 });
 
@@ -102,15 +117,90 @@ describe("ApnsClient", () => {
     const result = await send(targets);
 
     expect(result.notified).toBe(1);
-    expect(result.failed).toBe(6);
+    expect(result.failed).toBe(5);
     expect(result.unregistered).toEqual([
       { deviceLibraryIdentifier: "device-02", pushToken: "02" },
       { deviceLibraryIdentifier: "device-03", pushToken: "03" },
       { deviceLibraryIdentifier: "device-04", pushToken: "04" },
+      { deviceLibraryIdentifier: "device-05", pushToken: "05" },
     ]);
     expect(apns.received).toHaveLength(10);
     // All pushes share one connection.
     expect(apns.sessions).toHaveLength(1);
+  });
+
+  it("unregisters a token reported as DeviceTokenNotForTopic", async () => {
+    apns.replies.set("05", [400, "DeviceTokenNotForTopic"]);
+    const target = { deviceLibraryIdentifier: "d1", pushToken: "05" };
+
+    await expect(send([target])).resolves.toEqual({
+      notified: 0,
+      failed: 0,
+      unregistered: [target],
+    });
+  });
+
+  it("queues pushes past the server's maxConcurrentStreams", async () => {
+    const identity = selfSigned("apns-streams");
+    const server = createSecureServer({
+      ...identity,
+      settings: { maxConcurrentStreams: 2 },
+    });
+    const sessions: ServerHttp2Session[] = [];
+    let received = 0;
+    server.on("session", (session) => {
+      sessions.push(session);
+    });
+    server.on("stream", (stream) => {
+      received += 1;
+      stream.on("end", () => {
+        stream.respond({ ":status": 200 }, { endStream: true });
+      });
+      stream.resume();
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    server.unref();
+    const { port } = server.address() as AddressInfo;
+    apnsRoute.ca = identity.cert;
+    apnsRoute.origin = `https://127.0.0.1:${port}`;
+
+    // Count the client's concurrent session.request() calls, which is what
+    // overflowing APNs's SETTINGS limit would do.
+    let requestActive = 0;
+    let mostRequested = 0;
+    apnsRoute.onSession = (session) => {
+      const request = session.request.bind(session);
+      session.request = (headers, options) => {
+        requestActive += 1;
+        mostRequested = Math.max(mostRequested, requestActive);
+        const stream = request(headers, options);
+        stream.once("close", () => {
+          requestActive -= 1;
+        });
+        return stream;
+      };
+    };
+
+    try {
+      const targets = Array.from({ length: 10 }, (_, index) => ({
+        deviceLibraryIdentifier: `device-${index}`,
+        pushToken: (index + 1).toString(16).padStart(2, "0"),
+      }));
+      await expect(send(targets)).resolves.toEqual({
+        notified: 10,
+        failed: 0,
+        unregistered: [],
+      });
+      expect(received).toBe(10);
+      expect(mostRequested).toBe(2);
+    } finally {
+      for (const session of sessions) {
+        session.destroy();
+      }
+      server.close();
+      await once(server, "close");
+    }
   });
 
   it("pushes each token once, even when several devices share it", async () => {

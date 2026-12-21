@@ -367,10 +367,13 @@ function buildEventTicketSemantics(
   if (endsAt) {
     semantics.eventEndDate = endsAt;
   }
-  // A per-pass `venue` field wins over the template's venue.
+  // A per-pass `venue` field wins over the template's venue; when the field
+  // is hidden (`venue: null`), the tag stays unset rather than emitting null.
   // https://developer.apple.com/documentation/walletpasses/semantictags (venueName)
+  const hasVenueField = template.fields.some((f) => f.key === "venue");
   const venue =
-    fieldValueByKey(template.fields, values, "venue") ?? template.venue?.name;
+    fieldValueByKey(template.fields, values, "venue") ??
+    (hasVenueField && values.venue === null ? undefined : template.venue?.name);
   if (venue) {
     semantics.venueName = venue;
   }

@@ -9,7 +9,7 @@ import type { AppleAuthTokens } from "./auth-token";
 export interface AppleWebServiceContext {
   load: LoadPass;
   onError?: (error: unknown, request: Request) => void;
-  onLog?: (messages: string[]) => void;
+  onLog?: (messages: string[]) => Promise<void> | void;
   passTypeIdentifier: string;
   registrations: PassRegistrations;
   /** Render the latest .pkpass for a loaded pass. */
@@ -226,12 +226,22 @@ export function createAppleWebService(
     });
   }
 
+  async function invokeLog(logs: string[], request: Request): Promise<void> {
+    try {
+      await context.onLog?.(logs);
+    } catch (error) {
+      void report(error, request);
+    }
+  }
+
   async function log(request: Request): Promise<Response> {
     const body = await readBody(request, LOG_BODY_LIMIT, LogEntries);
     if (body instanceof Response) {
       return body;
     }
-    context.onLog?.(body.logs);
+    // Logging is fire-and-forget: a failing sync or async hook must not become
+    // an unhandled rejection or fail the device's request.
+    void invokeLog(body.logs, request);
     return respond(200);
   }
 
@@ -263,18 +273,23 @@ export function createAppleWebService(
     return Promise.resolve(respond(404));
   }
 
+  /** Report an error to onError without letting the reporter fail. */
+  async function report(error: unknown, request: Request): Promise<void> {
+    try {
+      const reported: unknown = context.onError?.(error, request);
+      if (reported instanceof Promise) {
+        await reported;
+      }
+    } catch {
+      // Reporting must not change what the device gets.
+    }
+  }
+
   return async (request) => {
     try {
       return await dispatch(request);
     } catch (error) {
-      try {
-        const reported: unknown = context.onError?.(error, request);
-        if (reported instanceof Promise) {
-          await reported;
-        }
-      } catch {
-        // Reporting must not change what the device gets.
-      }
+      await report(error, request);
       // Error details can name storage internals; devices need none.
       return respond(500);
     }
