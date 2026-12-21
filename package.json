@@ -7,11 +7,6 @@
       "packages/*"
     ],
     "catalog": {
-      "@types/react": "^19.3.4",
-      "@types/react-dom": "^19.3.0",
-      "react": "^19.3.1",
-      "react-dom": "^19.3.1",
-      "tailwindcss": "^4.3.5",
       "typescript": "^7.1.2"
     }
   },
@@ -45,7 +40,6 @@
     "ultracite": "8.3.2"
   },
   "overrides": {
-    "esbuild": ">=0.28.1",
     "minimatch": ">=11.0.8"
   },
   "commitlint": {
@@ -55,7 +49,6 @@
   },
   "packageManager": "bun@1.5.0",
   "trustedDependencies": [
-    "esbuild",
     "lefthook"
   ]
 }
