@@ -1,6 +1,6 @@
 {
   "name": "passlet",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "Generate Apple Wallet and Google Wallet passes from a single API",
   "keywords": [
     "apple-wallet",
