@@ -20,6 +20,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["test/unit/**/*.test.ts"],
+          benchmark: { include: [] },
           globalSetup: GLOBAL_SETUP,
         },
       },
@@ -28,6 +29,7 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["test/integration/**/*.test.ts"],
+          benchmark: { include: [] },
           globalSetup: GLOBAL_SETUP,
         },
       },
@@ -36,6 +38,7 @@ export default defineConfig({
         test: {
           name: "e2e",
           include: ["test/e2e/**/*.test.ts"],
+          benchmark: { include: [] },
           env: loadEnv("test", import.meta.dirname, ""),
           testTimeout: 30_000,
         },

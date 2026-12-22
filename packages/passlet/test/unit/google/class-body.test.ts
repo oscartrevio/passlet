@@ -425,6 +425,33 @@ describe("buildClassBody", () => {
     expect(body.localizedIssuerName).toBeUndefined();
   });
 
+  it("clears only the event times passlet owns, keeping remote doorsOpen", () => {
+    const stored = {
+      dateTime: {
+        start: "2026-07-15T20:00:00Z",
+        end: "2026-07-15T23:00:00Z",
+        doorsOpen: "2026-07-15T18:00:00Z",
+        doorsOpenLabel: "DOORS_OPEN",
+      },
+    };
+    const body = buildClassBody({
+      ...EVENT,
+      startsAt: undefined,
+      endsAt: undefined,
+    });
+    expect(body.dateTime).toEqual({ start: undefined, end: undefined });
+    const updated = applyGooglePatch(stored, patchBody(body));
+    expect(updated).toMatchObject({
+      dateTime: {
+        start: undefined,
+        end: undefined,
+        doorsOpen: "2026-07-15T18:00:00Z",
+        doorsOpenLabel: "DOORS_OPEN",
+      },
+    });
+    expect(JSON.stringify(updated)).not.toContain("start");
+  });
+
   it("forwards the offset on event datetimes but strips it from flight local times", () => {
     const event = buildClassBody({
       ...EVENT,

@@ -34,6 +34,11 @@ function checkIdentifier(
   throw new WalletError(code, `${key}: ${issue.message}`, { issues: [issue] });
 }
 
+/** Verticals keep separate class resources, so each has its own cache entry. */
+function classCacheKey(kind: GoogleVertical, classId: string): string {
+  return `${kind}:${classId}`;
+}
+
 /** One object to write: its ids, its class's template, and its body. */
 interface ObjectWrite {
   body: Record<string, unknown>;
@@ -52,9 +57,11 @@ export class GoogleProvider implements Provider<string, "updated" | "created"> {
   readonly #issuerId: string;
   readonly #origins: readonly string[] | undefined;
   /**
-   * Classes known to exist, by class ID. The Wallet API cannot delete a
-   * class, so once ensured or published it stays for the provider's life.
-   * A pending entry is shared by concurrent writes and dropped on failure.
+   * Classes known to exist, by `${vertical}:${classId}`. Two verticals can
+   * share a template ID, and each has its own class resource. The Wallet API
+   * cannot delete a class, so once ensured or published it stays for the
+   * provider's life. A pending entry is shared by concurrent writes and
+   * dropped on failure.
    * https://developers.google.com/wallet/reference/rest/v1/loyaltyclass
    */
   readonly #classes = new Map<string, Promise<void>>();
@@ -213,12 +220,9 @@ export class GoogleProvider implements Provider<string, "updated" | "created"> {
   /** Write the template's class as it stands, creating it if missing. */
   async publish(template: ParsedTemplate): Promise<void> {
     const classId = this.#id(template.id);
-    await this.#client.publishClass(
-      vertical(template),
-      classId,
-      buildClassBody(template)
-    );
-    this.#classes.set(classId, Promise.resolve());
+    const v = vertical(template);
+    await this.#client.publishClass(v, classId, buildClassBody(template));
+    this.#classes.set(classCacheKey(v, classId), Promise.resolve());
   }
 
   /** Move a pass's object to the `EXPIRED` state. */
@@ -263,17 +267,18 @@ export class GoogleProvider implements Provider<string, "updated" | "created"> {
 
   /** Create the write's class once per provider, however many objects share it. */
   #ensureClass({ template, vertical: v, classId }: ObjectWrite): Promise<void> {
-    const known = this.#classes.get(classId);
+    const key = classCacheKey(v, classId);
+    const known = this.#classes.get(key);
     if (known) {
       return known;
     }
     const ensured = this.#client.ensureClass(v, classId, () =>
       buildClassBody(template)
     );
-    this.#classes.set(classId, ensured);
+    this.#classes.set(key, ensured);
     ensured.catch(() => {
-      if (this.#classes.get(classId) === ensured) {
-        this.#classes.delete(classId);
+      if (this.#classes.get(key) === ensured) {
+        this.#classes.delete(key);
       }
     });
     return ensured;

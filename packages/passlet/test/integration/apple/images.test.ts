@@ -347,4 +347,52 @@ describe("image failures", () => {
       cause,
     });
   });
+
+  it("rejects an image whose declared Content-Length exceeds 10 MB", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(null, {
+            headers: { "content-length": String(11 * 1024 * 1024) },
+          })
+        )
+      )
+    );
+    await expect(generate({ icon: imageUrl })).rejects.toMatchObject({
+      code: "IMAGE_FETCH_FAILED",
+      message: "The image exceeds 10 MB.",
+    });
+  });
+
+  it("stops reading an oversized streamed image and cancels its body", async () => {
+    let produced = 0;
+    let cancelled = false;
+    const chunk = new Uint8Array(1024 * 1024);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                produced += 1;
+                controller.enqueue(chunk);
+              },
+              cancel() {
+                cancelled = true;
+              },
+            })
+          )
+        )
+      )
+    );
+    await expect(generate({ icon: imageUrl })).rejects.toMatchObject({
+      code: "IMAGE_FETCH_FAILED",
+      message: "The image exceeds 10 MB.",
+    });
+    expect(cancelled).toBe(true);
+    // An endless stream stops just past 10 MiB instead of buffering forever.
+    expect(produced).toBeLessThan(20);
+  });
 });

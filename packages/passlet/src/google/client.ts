@@ -115,15 +115,25 @@ export class GoogleClient {
     body: Record<string, unknown>
   ): Promise<void> {
     const write = classWrite(classId, body);
-    if (
-      (await this.#send(
+    const patchStatus = await this.#send(
+      "PATCH",
+      `/${vertical}Class/${classId}`,
+      patchBody(write),
+      404
+    );
+    if (patchStatus !== 404) {
+      return;
+    }
+    // Another process (or a concurrent ensureClass) can create the class
+    // between the PATCH and the POST. A 409 means it now exists, so retry
+    // the PATCH once to land this template's latest state.
+    // https://developers.google.com/wallet/retail/loyalty-cards/resources/error-codes
+    if ((await this.#send("POST", `/${vertical}Class`, write, 409)) === 409) {
+      await this.#send(
         "PATCH",
         `/${vertical}Class/${classId}`,
-        patchBody(write),
-        404
-      )) === 404
-    ) {
-      await this.#send("POST", `/${vertical}Class`, write);
+        patchBody(write)
+      );
     }
   }
 

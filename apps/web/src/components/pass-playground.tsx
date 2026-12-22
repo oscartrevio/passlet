@@ -1,7 +1,7 @@
 "use client";
 
 import { useAnimationControls, useReducedMotion } from "motion/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { createPassAction } from "@/actions/create-pass";
@@ -45,10 +45,10 @@ function createButtonLabel(status: CreateStatus): string {
   }
 }
 
-function delay(ms: number): Promise<undefined> {
-  const { promise, resolve } = Promise.withResolvers<undefined>();
-  setTimeout(() => resolve(undefined), ms);
-  return promise;
+function delay(ms: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 function AddToWalletButton({
@@ -266,6 +266,12 @@ export function PassPlayground({
   const [status, setStatus] = useState<CreateStatus>({ kind: "idle" });
   const [wiggleName, setWiggleName] = useState(false);
   const labelResetRef = useRef<number>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(labelResetRef.current);
+    },
+    []
+  );
   const creating = status.kind === "creating";
   const created = status.kind === "created";
   const shouldReduceMotion = useReducedMotion();

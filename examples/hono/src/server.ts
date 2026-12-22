@@ -174,7 +174,9 @@ app.all("/api/wallet/*", (c) => wallet.handler(c.req.raw));
 app.onError((error, c) => {
 	if (error instanceof WalletError) {
 		console.error(error.code, error.message);
-		return c.text(`Pass generation failed: ${error.code}`, 500);
+		return new Response(`Pass generation failed: ${error.code}`, {
+			status: error.status || 500,
+		});
 	}
 	console.error(error);
 	return c.text("Internal Server Error", 500);

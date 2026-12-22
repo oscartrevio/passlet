@@ -90,6 +90,9 @@ function isValidOffset(zone: string | undefined): boolean {
   return offsetHour <= 23 && offsetMin <= 59;
 }
 
+// Round-trips the parsed year/month/day through a UTC Date, so a day the
+// month lacks (2026-02-30, 2026-02-29) rolls over and fails; setUTCFullYear
+// avoids Date.UTC's 1900 offset for two-digit years.
 function isValidCalendarDate(
   year: number,
   month: number,
@@ -98,8 +101,32 @@ function isValidCalendarDate(
   if (month < 1 || month > 12 || day < 1) {
     return false;
   }
-  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return day <= days;
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+// A full ISO 8601 timestamp, with the offset optional.
+function isValidDateTime(value: string): boolean {
+  const head = TIMESTAMP_DATE_RE.exec(value);
+  if (!head) {
+    return false;
+  }
+  const tail = TIMESTAMP_TIME_TAIL_RE.exec(value.slice(head[0].length));
+  if (!tail) {
+    return false;
+  }
+  const [, rawSecond, zoneToken] = tail;
+  const second = rawSecond === undefined ? undefined : Number(rawSecond);
+  return (
+    isValidCalendarDate(Number(head[1]), Number(head[2]), Number(head[3])) &&
+    isValidTimePart(Number(head[4]), Number(head[5]), second) &&
+    isValidOffset(zoneToken)
+  );
 }
 
 function timestampCheck(zone: "required" | "optional", message: string) {
@@ -112,16 +139,11 @@ function timestampCheck(zone: "required" | "optional", message: string) {
     if (!tail) {
       return message;
     }
-    const [, rawSecond, zoneToken] = tail;
+    const zoneToken = tail.at(2);
     if (zone === "required" && zoneToken === undefined) {
       return message;
     }
-    const second = rawSecond === undefined ? undefined : Number(rawSecond);
-    const valid =
-      isValidCalendarDate(Number(head[1]), Number(head[2]), Number(head[3])) &&
-      isValidTimePart(Number(head[4]), Number(head[5]), second) &&
-      isValidOffset(zoneToken);
-    return valid ? undefined : message;
+    return isValidDateTime(value) ? undefined : message;
   });
 }
 
@@ -338,7 +360,12 @@ function styledValueIssues(field: FieldDef): Issue[] {
   }
   const issues: Issue[] = [];
   const issue = (message: string) => issues.push({ path: ["value"], message });
-  if (field.numberStyle && Number.isNaN(Number(value))) {
+  // Number("") and Number("  ") are 0, and Number("Infinity") is Infinity, so
+  // check for non-empty finite input rather than only NaN.
+  if (
+    field.numberStyle &&
+    (value.trim() === "" || !Number.isFinite(Number(value)))
+  ) {
     issue("must be numeric when numberStyle is set");
   }
   const rendersDate =
@@ -347,7 +374,7 @@ function styledValueIssues(field: FieldDef): Issue[] {
   if (!rendersDate) {
     return issues;
   }
-  if (Number.isNaN(Date.parse(value))) {
+  if (!isValidDateTime(value)) {
     issue(
       "must be an ISO 8601 date and time when dateStyle or timeStyle is set"
     );

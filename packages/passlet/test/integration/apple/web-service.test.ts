@@ -622,6 +622,38 @@ describe("log a message", () => {
     expect(onLog).toHaveBeenCalledWith(logs);
   });
 
+  it.each(["throws", "rejects"] as const)(
+    "reports onLog failures to onError and answers 200 when onLog %s",
+    async (mode) => {
+      const error = new Error("logger down");
+      let resolveReported: (error: unknown) => void = () => {};
+      const reported = new Promise<unknown>((resolve) => {
+        resolveReported = resolve;
+      });
+      const { handler } = setup({
+        webService: {
+          onError: (reportedError) => {
+            resolveReported(reportedError);
+          },
+          onLog: () => {
+            if (mode === "throws") {
+              throw error;
+            }
+            return Promise.reject(error);
+          },
+        },
+      });
+      const response = await handler(
+        new Request(`${BASE}/log`, {
+          body: JSON.stringify({ logs: ["hello"] }),
+          method: "POST",
+        })
+      );
+      expect(response.status).toBe(200);
+      await expect(reported).resolves.toBe(error);
+    }
+  );
+
   it.each([
     ["a missing logs array", "{}"],
     ["non-string messages", JSON.stringify({ logs: [1] })],

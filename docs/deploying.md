@@ -8,6 +8,7 @@
 4. **Monitor certificate expiry.** Apple Pass Type ID certificates expire after 1 year. Run `npx passlet doctor --json` in CI or a scheduled health check to alert before expiry.
 5. **Runtime support:** Node.js 20.19+ or 22.12+. On Cloudflare Workers, enable `nodejs_compat`. Next.js route handlers must set `export const runtime = "nodejs"`.
 6. **Google ID alphabet:** with Google configured, template `id`s and `serialNumber`s may contain only `A-Z a-z 0-9 . _ -`. Prefer `crypto.randomUUID()` for serial numbers.
+7. **Validate Apple image URLs:** passlet downloads `apple` image URLs server-side. Never pass unvalidated user-supplied URLs into Apple image slots; validate and allowlist hosts first to prevent SSRF.
 
 ## External signers (KMS / HSM)
 

@@ -795,6 +795,34 @@ describe("semantics and relevantDates", () => {
     ).toMatchObject({ venueName: "Madison Square Garden" });
   });
 
+  it("omits semantics derived from hidden venue and boarding fields", () => {
+    const hiddenVenue = passJson(
+      event({
+        venue: { name: "Madison Square Garden", address: "NY" },
+        fields: [
+          { slot: "primary", key: "venue", label: "Venue", value: "Hall" },
+        ],
+      }),
+      { ...CREATE, values: { venue: null } }
+    );
+    expect(hiddenVenue.semantics).not.toHaveProperty("venueName");
+    expect(Object.values(hiddenVenue.semantics ?? {})).not.toContain(null);
+
+    const hiddenBoarding = passJson(
+      {
+        ...FLIGHT,
+        fields: [
+          { slot: "auxiliary", key: "boardingZone", label: "Zone", value: "2" },
+          { slot: "auxiliary", key: "gate", label: "Gate", value: "B22" },
+        ],
+      },
+      { ...CREATE, values: { boardingZone: null, gate: null } }
+    );
+    expect(hiddenBoarding.semantics).not.toHaveProperty("boardingGroup");
+    expect(hiddenBoarding.semantics).not.toHaveProperty("departureGate");
+    expect(Object.values(hiddenBoarding.semantics ?? {})).not.toContain(null);
+  });
+
   it("emits posterGeneric alongside the legacy style dictionary and featuredActions when apple.poster is true", () => {
     const json = passJson({
       type: "generic",

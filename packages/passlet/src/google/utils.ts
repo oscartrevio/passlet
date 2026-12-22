@@ -94,7 +94,8 @@ export function translationsFor(
     return;
   }
   const result = Object.entries(locales).flatMap(([language, strings]) => {
-    const value = strings[key];
+    // hasOwn keeps inherited keys (toString, constructor, __proto__) out.
+    const value = Object.hasOwn(strings, key) ? strings[key] : undefined;
     return value === undefined ? [] : [{ language, value }];
   });
   return result.length > 0 ? result : undefined;

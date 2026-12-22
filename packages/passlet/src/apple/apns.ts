@@ -154,25 +154,59 @@ export class ApnsClient {
     const retire = () => connection.retire();
     const unanswered: string[] = [];
     let refused: WalletError | undefined;
-    await Promise.all(
-      tokens.map(async (token) => {
-        try {
-          outcomes.set(
-            token,
-            await push(session, token, this.#options.topic, retire)
-          );
-        } catch (error) {
-          if (error instanceof WalletError) {
-            // A rejected certificate fails every push alike; surface it.
-            refused = error;
-          } else {
-            unanswered.push(token);
-          }
-        }
-      })
+    // Apple says not to assume a number of streams; APNs advertises its
+    // limit in SETTINGS. Keep at most that many requests in flight and pull
+    // the next token as one answers, rather than overflowing the limit.
+    // https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns
+    const limit = Math.max(
+      1,
+      Math.min(
+        session.remoteSettings.maxConcurrentStreams ?? 100,
+        tokens.length
+      )
     );
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      if (
+        refused ||
+        session.closed ||
+        session.destroyed ||
+        next >= tokens.length
+      ) {
+        return;
+      }
+      const token = tokens[next];
+      if (token === undefined) {
+        return;
+      }
+      next += 1;
+      try {
+        outcomes.set(
+          token,
+          await push(session, token, this.#options.topic, retire)
+        );
+      } catch (error) {
+        if (error instanceof WalletError) {
+          // A rejected certificate fails every push alike; surface it.
+          refused = error;
+        } else {
+          unanswered.push(token);
+        }
+      }
+      await worker();
+    };
+    await Promise.all(Array.from({ length: limit }, () => worker()));
     if (refused) {
       throw refused;
+    }
+    // A closed connection kept these tokens from ever opening a stream.
+    while (next < tokens.length) {
+      const token = tokens[next];
+      if (token === undefined) {
+        break;
+      }
+      next += 1;
+      unanswered.push(token);
     }
     // A stream reset on a live connection is that push's failure alone.
     if (!(session.closed || session.destroyed)) {
@@ -345,15 +379,20 @@ function push(
 }
 
 // "Handling notification responses from APNs": 410 means the token is no
-// longer active for the topic, and BadDeviceToken means it is invalid; Wallet
-// says to delete the device for either. Everything else (429, 5xx, other 4xx)
-// leaves the registration alone.
+// longer active for the topic, 400 BadDeviceToken means it is invalid, and
+// 400 DeviceTokenNotForTopic means it can never work for this pass type.
+// Wallet says to delete the device for any of them. Everything else (429, 5xx,
+// other 4xx) leaves the registration alone.
 // https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns
 function classify(status: number, reason: string | undefined): Outcome {
   if (status === 200) {
     return "notified";
   }
-  if (status === 410 || (status === 400 && reason === "BadDeviceToken")) {
+  if (
+    status === 410 ||
+    (status === 400 &&
+      (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic"))
+  ) {
     return "unregistered";
   }
   return "failed";

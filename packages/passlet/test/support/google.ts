@@ -1,7 +1,7 @@
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import type { KeyObject } from "node:crypto";
 
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 import type { GoogleCredentials } from "../../src/config";
 import type { GoogleVertical } from "../../src/google/utils";
@@ -70,6 +70,12 @@ export interface GoogleFetchStub {
   maxInFlight: number;
   /** Wallet API requests in call order. OAuth token requests are not recorded. */
   requests: WalletRequest[];
+  /**
+   * Schema failures caught while checking Wallet request bodies. Any entry
+   * fails the test in `afterEach`, so the library cannot mask them as network
+   * errors.
+   */
+  schemaErrors: Error[];
   /** OAuth token requests made so far. */
   tokenRequests: number;
 }
@@ -126,6 +132,7 @@ export function stubGoogleFetch(
   const stub: GoogleFetchStub = {
     assertions: [],
     requests: [],
+    schemaErrors: [],
     tokenRequests: 0,
     maxInFlight: 0,
     body(method, path) {
@@ -138,6 +145,7 @@ export function stubGoogleFetch(
       return match.body;
     },
   };
+  activeStubs.add(stub);
   let inFlight = 0;
   let deliveredDepth = 0;
 
@@ -164,7 +172,14 @@ export function stubGoogleFetch(
         depth: deliveredDepth + 1,
       };
       stub.requests.push(request);
-      assertWalletRequest(request.method, request.path, request.body);
+      try {
+        assertWalletRequest(request.method, request.path, request.body);
+      } catch (error) {
+        const schemaError =
+          error instanceof Error ? error : new Error(String(error));
+        stub.schemaErrors.push(schemaError);
+        throw schemaError;
+      }
       const response =
         respond?.(request) ??
         (request.method === "GET"
@@ -184,6 +199,26 @@ export function stubGoogleFetch(
 
   return stub;
 }
+
+const activeStubs = new Set<GoogleFetchStub>();
+
+// Schema failures happen inside the stubbed fetch, where the library wraps
+// every thrown error as GOOGLE_NETWORK_ERROR. Re-throwing here keeps the
+// schema violation visible instead of buried in a network error's cause.
+afterEach(() => {
+  const errors = [...activeStubs].flatMap((stub) => stub.schemaErrors);
+  activeStubs.clear();
+  const [first, ...rest] = errors;
+  if (!first) {
+    return;
+  }
+  throw rest.length === 0
+    ? first
+    : new AggregateError(
+        errors,
+        `${errors.length} Google Wallet request bodies failed schema validation`
+      );
+});
 
 /**
  * Google's PATCH as observed against the live API: nested objects merge,

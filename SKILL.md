@@ -87,7 +87,7 @@ await wallet.update(serialNumber, { notify: true });
   - Express: `app.use("/api/wallet", toNodeListener(wallet.handler))` **before** body parsers.
   - Hono: `app.all("/api/wallet/*", (c) => wallet.handler(c.req.raw))`.
 - Apple shows a lock-screen notification only for fields whose `changeMessage` contains `%@`.
-- Void an Apple pass by returning `apple: { voided: true }` from `load` and calling `wallet.update(serialNumber)`.
+- Void an Apple pass by returning `content: { ...content, apple: { voided: true } }` in the `LoadedPass` from `load` and calling `wallet.update(serialNumber)`.
 
 ### Google publish, messages, and expiration
 

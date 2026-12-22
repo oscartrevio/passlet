@@ -27,6 +27,7 @@ apple: {
 - `apple.icon` is required on every Apple pass (`APPLE_MISSING_ICON`).
 - Any named image URL that fails to download rejects `create()`. Pass bytes to avoid runtime network fetches.
 - On event tickets, `strip` cannot be combined with `background` or `thumbnail`.
+- **Untrusted image URLs (SSRF):** passlet fetches `apple` image URLs server-side. Never pass raw user-supplied URLs into Apple image slots; validate or allowlist the scheme and host first.
 
 ### Google Wallet
 
@@ -73,5 +74,5 @@ locales: {
 }
 ```
 
-- **Apple:** emitted as `<tag>.lproj/pass.strings` (UTF-16). Unknown keys are written verbatim so you can also localize literal strings like `logoText`.
+- **Apple:** emitted as `<tag>.lproj/pass.strings` (UTF-16LE with BOM, as Apple specifies UTF-16 for non-ASCII strings: https://developer.apple.com/documentation/walletpasses/creating-the-source-for-a-pass). Unknown keys are written verbatim so you can also localize literal strings like `logoText`.
 - **Google:** emitted as `translatedValues` on localized strings.

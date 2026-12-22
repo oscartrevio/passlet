@@ -60,7 +60,16 @@ const GOLDEN: Record<FixtureName, Golden> = {
       loyaltyPoints: { balance: { string: "1250" } },
       accountName: "Jane Doe",
       textModulesData: [
-        { header: "Tier", body: "Gold", id: "tier" },
+        {
+          header: "Tier",
+          body: "Gold",
+          id: "tier",
+          // locales.es.tier_value translates the rendered field value.
+          localizedBody: {
+            defaultValue: { language: "en-US", value: "Gold" },
+            translatedValues: [{ language: "es", value: "Oro" }],
+          },
+        },
         { header: "Terms", body: "No refunds.", id: "terms" },
       ],
     },
@@ -148,10 +157,11 @@ const GOLDEN: Record<FixtureName, Golden> = {
       // cardNumber is required; it defaults to the serial number. The
       // balance renders as Money, so it is not repeated as a text module.
       cardNumber: "gift-001",
+      // pin maps to Google's native PIN property, not a text module.
+      pin: "1234",
       balance: { micros: "50000000", currencyCode: "USD" },
       textModulesData: [
         { header: "Issued", body: "2026-01-15T00:00:00Z", id: "issued" },
-        { header: "PIN", body: "1234", id: "pin" },
       ],
     },
   },
@@ -195,7 +205,15 @@ describe("buildObjectBody", () => {
     expect(body.loyaltyPoints).toEqual({ balance: { string: "1500" } });
     expect(body.accountName).toBeUndefined();
     expect(body.textModulesData).toEqual([
-      { header: "Tier", body: "Platinum", id: "tier" },
+      {
+        header: "Tier",
+        body: "Platinum",
+        id: "tier",
+        localizedBody: {
+          defaultValue: { language: "en-US", value: "Platinum" },
+          translatedValues: [{ language: "es", value: "Oro" }],
+        },
+      },
     ]);
 
     // Nothing left to show: the key stays unset rather than an empty list.
@@ -215,7 +233,15 @@ describe("buildObjectBody", () => {
       FIXTURES.loyalty.create
     );
     expect(body.textModulesData).toEqual([
-      { header: "tier", body: "Gold", id: "tier" },
+      {
+        header: "tier",
+        body: "Gold",
+        id: "tier",
+        localizedBody: {
+          defaultValue: { language: "en-US", value: "Gold" },
+          translatedValues: [{ language: "es", value: "Oro" }],
+        },
+      },
     ]);
   });
 
@@ -350,6 +376,22 @@ describe("buildObjectBody", () => {
     expect(body.cardNumber).toBe("1234-5678-9012");
   });
 
+  it("maps the gift card pin to Google's pin field and clears it cleanly", () => {
+    const { pass, create } = FIXTURES.giftCard;
+    const body = build(pass, create);
+    expect(body.pin).toBe("1234");
+    expect(body.textModulesData).toEqual([
+      { header: "Issued", body: "2026-01-15T00:00:00Z", id: "issued" },
+    ]);
+
+    const withoutPin = build(
+      { ...pass, fields: pass.fields.filter((f) => f.key !== "pin") },
+      create
+    );
+    expect(withoutPin.pin).toBeUndefined();
+    expect(patchBody(withoutPin)).toMatchObject({ pin: null });
+  });
+
   // Money.micros is an int64 string: $1 USD is 1000000 micros.
   // https://developers.google.com/wallet/reference/rest/v1/Money
   it.each([
@@ -454,6 +496,70 @@ describe("buildObjectBody", () => {
       expect(unmatched.header).toEqual(en("M-98765"));
     });
   });
+
+  it("translates text module labels and values from locales", () => {
+    const { pass, create } = FIXTURES.loyalty;
+    const body = build(
+      {
+        ...pass,
+        locales: {
+          es: { tier: "Nivel", tier_value: "Oro" },
+          fr: { tier: "Niveau" },
+        },
+      },
+      create
+    );
+    assertGoogleSchema("loyaltyObject", body);
+    expect(body.textModulesData).toEqual([
+      {
+        header: "Tier",
+        body: "Gold",
+        id: "tier",
+        localizedHeader: {
+          defaultValue: { language: "en-US", value: "Tier" },
+          translatedValues: [
+            { language: "es", value: "Nivel" },
+            { language: "fr", value: "Niveau" },
+          ],
+        },
+        localizedBody: {
+          defaultValue: { language: "en-US", value: "Gold" },
+          translatedValues: [{ language: "es", value: "Oro" }],
+        },
+      },
+      { header: "Terms", body: "No refunds.", id: "terms" },
+    ]);
+  });
+
+  it("omits localized text module fields when no locale translates them", () => {
+    const { pass, create } = FIXTURES.loyalty;
+    const body = build(
+      { ...pass, locales: { es: { name: "Recompensas Acme" } } },
+      create
+    );
+    expect(body.textModulesData).toEqual([
+      { header: "Tier", body: "Gold", id: "tier" },
+      { header: "Terms", body: "No refunds.", id: "terms" },
+    ]);
+  });
+
+  it.each(["toString", "constructor", "__proto__"])(
+    "does not treat inherited Object.prototype key %s as a translation",
+    (key) => {
+      const { pass, create } = FIXTURES.loyalty;
+      const body = build(
+        {
+          ...pass,
+          fields: [{ slot: "secondary", key, label: "Tier", value: "Gold" }],
+          locales: { es: {} },
+        },
+        create
+      );
+      expect(body.textModulesData).toEqual([
+        { header: "Tier", body: "Gold", id: key },
+      ]);
+    }
+  );
 
   it("lands per-recipient modules and messages on the object", () => {
     const body = build(FIXTURES.loyalty.pass, {
@@ -575,11 +681,77 @@ describe("updating an object", () => {
     expect(patch).not.toHaveProperty("state");
   });
 
-  it("clears a flight's seat number once the seat value is gone", () => {
+  it("clears a flight's seat number while keeping Google-owned boarding fields", () => {
     const { pass, create } = FIXTURES.boardingPass;
     const patch = patchBody(
       build(pass, { ...create, values: { ...create.values, seat: null } })
     );
-    expect(patch).toMatchObject({ boardingAndSeatingInfo: null });
+    expect(patch).toMatchObject({
+      boardingAndSeatingInfo: { seatNumber: null },
+    });
+    const stored = {
+      boardingAndSeatingInfo: {
+        seatNumber: "14A",
+        boardingGroup: "B",
+        sequenceNumber: "7",
+      },
+    };
+    const updated = applyGooglePatch(stored, patch);
+    expect(updated).toMatchObject({
+      boardingAndSeatingInfo: {
+        seatNumber: undefined,
+        boardingGroup: "B",
+        sequenceNumber: "7",
+      },
+    });
+    expect(JSON.stringify(updated)).not.toContain("seatNumber");
+  });
+
+  it("clears only passlet's transit ticket leg fields, keeping platform and carriage", () => {
+    const { pass } = FIXTURES.transit;
+    if (pass.type !== "boardingPass") {
+      throw new Error("transit fixture must be a boarding pass");
+    }
+    const clearedPass: ParsedTemplate = {
+      ...pass,
+      origin: undefined,
+      destination: undefined,
+      departure: undefined,
+      arrival: undefined,
+    };
+    const patch = patchBody(build(clearedPass, FIXTURES.transit.create));
+    expect(patch).toMatchObject({
+      ticketLeg: {
+        originName: null,
+        destinationName: null,
+        departureDateTime: null,
+        arrivalDateTime: null,
+      },
+    });
+    const updated = applyGooglePatch(
+      {
+        ticketLeg: {
+          platform: "4",
+          carriage: "2",
+          originName: en("PAD"),
+          departureDateTime: "2026-07-15T08:00:00+01:00",
+        },
+      },
+      patch
+    );
+    expect(updated).toMatchObject({
+      ticketLeg: { platform: "4", carriage: "2" },
+    });
+  });
+
+  it("states every event seat slot so an empty seat clears only those slots", () => {
+    const { pass, create } = FIXTURES.eventTicket;
+    const emptySeats = Object.fromEntries(
+      ["seat", "row", "section", "gate"].map((key) => [key, null])
+    );
+    const patch = patchBody(build(pass, { ...create, values: emptySeats }));
+    expect(patch).toMatchObject({
+      seatInfo: { seat: null, row: null, section: null, gate: null },
+    });
   });
 });

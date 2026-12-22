@@ -124,14 +124,32 @@ export function findDocGuide(slug: string): DocGuide | undefined {
   return DOC_GUIDES.find((g) => g.slug === clean);
 }
 
+const DOC_LINK = /^(?:\.\/|\.\.\/docs\/|docs\/)([a-z0-9-]+)\.md$/;
+
+// Links between guides are served on the site as /docs/<slug>.md; every other
+// relative link points into the repo (examples, README, LICENSE, ...).
+function resolveRelativeHref(href: string, base: URL): string {
+  const hashIndex = href.indexOf("#");
+  const target = hashIndex === -1 ? href : href.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : href.slice(hashIndex);
+  const match = DOC_LINK.exec(target);
+  const slug = match?.[1];
+  const guide = slug ? findDocGuide(slug) : undefined;
+  if (guide) {
+    return `${SITE_MANIFEST.url}/docs/${guide.slug}.md${hash}`;
+  }
+  return new URL(href, base).href;
+}
+
 // Inlined docs lose their position in the repo, so relative links are pinned
-// to `base`; the README's HTML header image is noise for agents.
+// to the site's docs routes or a repo URL via `base`; the README's HTML
+// header image is noise for agents.
 function toStandaloneMarkdown(markdown: string, base: URL): string {
   return markdown
     .replaceAll(/<picture>[\s\S]*?<\/picture>\s*/g, "")
     .replaceAll(
       /\]\((?!https?:|#|mailto:)([^)\s]+)\)/g,
-      (_, href: string) => `](${new URL(href, base).href})`
+      (_, href: string) => `](${resolveRelativeHref(href, base)})`
     )
     .trim();
 }

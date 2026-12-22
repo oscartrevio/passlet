@@ -98,8 +98,13 @@ describe("localization", () => {
   // https://developer.apple.com/documentation/walletpasses/creating-the-source-for-a-pass
   it("keys es.lproj/pass.strings by the literal strings and hashes it like any other member", () => {
     const { files, manifest, sha1 } = archives.loyalty;
+    const strings = files["es.lproj/pass.strings"];
+    if (!strings) {
+      throw new Error("missing es.lproj/pass.strings");
+    }
 
-    expect(new TextDecoder().decode(files["es.lproj/pass.strings"])).toBe(
+    expect(strings.subarray(0, 2)).toEqual(new Uint8Array([0xff, 0xfe]));
+    expect(new TextDecoder("utf-16le").decode(strings)).toBe(
       [
         '"Points" = "Puntos";',
         '"Gold" = "Oro";',
@@ -132,7 +137,11 @@ describe("localization", () => {
       throw new Error("no .pkpass issued");
     }
     const { files } = await readPkpass(apple);
-    return new TextDecoder().decode(files["es.lproj/pass.strings"]);
+    const strings = files["es.lproj/pass.strings"];
+    if (!strings) {
+      throw new Error("missing es.lproj/pass.strings");
+    }
+    return new TextDecoder("utf-16le").decode(strings);
   }
 
   it("keys a _value entry by the recipient's value and skips a hidden field", async () => {
@@ -185,6 +194,27 @@ describe("localization", () => {
         translations: { name: 'Say "Hola"\nAdiós\r' },
       })
     ).toBe('"The \\"Best\\" \\\\ Pass" = "Say \\"Hola\\"\\nAdiós\\r";');
+  });
+
+  it("round-trips non-ASCII text as UTF-16LE", async () => {
+    expect(
+      await passStrings({
+        fields: [field.primary("tier", "Tier", "Gold")],
+        translations: { tier: "金・🥇・Élite", tier_value: "🥇 Élite" },
+        values: { tier: "Élite" },
+      })
+    ).toBe('"Tier" = "金・🥇・Élite";\n"Élite" = "🥇 Élite";');
+  });
+
+  it("maps a field keyed name to its label instead of the pass name", async () => {
+    expect(
+      await passStrings({
+        name: "Acme Rewards",
+        fields: [field.secondary("name", "Name", "Ada")],
+        translations: { name: "Nombre", name_value: "Ada ES" },
+        values: { name: "Ada" },
+      })
+    ).toBe('"Name" = "Nombre";\n"Ada" = "Ada ES";');
   });
 });
 

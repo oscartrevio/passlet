@@ -137,6 +137,41 @@ describe("template validation through the Wallet", () => {
       [["fields", 0, "value"]],
     ],
     [
+      "an empty value with numberStyle",
+      field({ value: "", numberStyle: "decimal" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "an Infinity value with numberStyle",
+      field({ value: "Infinity", numberStyle: "decimal" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "a NaN value with numberStyle",
+      field({ value: "NaN", numberStyle: "decimal" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "an empty value with dateStyle",
+      field({ value: "", dateStyle: "medium" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "an impossible calendar date with dateStyle",
+      field({ value: "2026-02-30T20:00:00Z", dateStyle: "medium" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "a non-leap-year February 29 with dateStyle",
+      field({ value: "2026-02-29T20:00:00Z", dateStyle: "medium" }),
+      [["fields", 0, "value"]],
+    ],
+    [
+      "an Infinity value with dateStyle",
+      field({ value: "Infinity", dateStyle: "medium" }),
+      [["fields", 0, "value"]],
+    ],
+    [
       "a changeMessage without the %@ placeholder",
       field({ changeMessage: "Gate changed" }),
       [["fields", 0, "changeMessage"]],
@@ -591,6 +626,12 @@ describe("template validation through the Wallet", () => {
             key: "c",
             value: "2024-06-01T20:00:00",
             dateStyle: "none",
+          },
+          {
+            slot: "back",
+            key: "e",
+            value: "2024-02-29T20:00:00Z",
+            dateStyle: "medium",
           },
           { slot: "back", key: "d", changeMessage: "Gate changed to %@" },
         ],

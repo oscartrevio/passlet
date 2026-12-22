@@ -159,4 +159,46 @@ describe("passlet CLI", () => {
     expect(res.status).toBe(2);
     expect(res.stderr).toContain("--unknown-flag");
   });
+
+  it("reports a missing explicit --env file with a non-zero exit", async () => {
+    const missingEnv = path.join(tmpdir(), `passlet-missing-${Date.now()}.env`);
+    const res = await runCli(["doctor", "--env", missingEnv, "--json"]);
+    expect(res.status).not.toBe(0);
+    const parsed = JSON.parse(res.stdout) as { error?: string; ok: boolean };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.error).toContain(missingEnv);
+  });
+
+  it("treats a missing .pkpass path as a file error rather than a Google JWT", async () => {
+    const res = await runCli(["inspect", "./missing.pkpass", "--json"]);
+    expect(res.status).not.toBe(0);
+    const parsed = JSON.parse(res.stdout) as {
+      error?: string;
+      ok: boolean;
+      saveUrl?: string;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.error).toContain("./missing.pkpass");
+    expect(parsed.saveUrl).toBeUndefined();
+  });
+
+  it("validate reports invalid JSON with a structured error when --json is passed", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "passlet-cli-json-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+
+    const invalidJson = path.join(dir, "invalid.json");
+    writeFileSync(invalidJson, "{ not valid json");
+    const res = await runCli(["validate", invalidJson, "--json"]);
+    expect(res.status).not.toBe(0);
+    const parsed = JSON.parse(res.stdout) as { error?: string; ok: boolean };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.error).toContain("invalid.json");
+  });
+
+  it("inspect reports a missing file to stderr without --json", async () => {
+    const res = await runCli(["inspect", "./missing.pkpass"]);
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toContain("./missing.pkpass");
+    expect(res.stdout).toBe("");
+  });
 });

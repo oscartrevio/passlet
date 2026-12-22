@@ -1,3 +1,7 @@
+import { X509Certificate } from "node:crypto";
+import { crc32, inflateSync } from "node:zlib";
+
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 
 import { field, Wallet } from "../../src/index";
@@ -13,6 +17,86 @@ import {
   TEST_PNG,
 } from "../../src/testing";
 import { googleCredentials, stubGoogleFetch } from "../support/google";
+
+function buildStoredZip(
+  entries: readonly { data: Uint8Array; name: string }[]
+): Uint8Array {
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const crc = crc32(entry.data);
+
+    const local = new Uint8Array(30 + name.length + entry.data.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04_03_4b_50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, entry.data.length, true);
+    lv.setUint32(22, entry.data.length, true);
+    lv.setUint16(26, name.length, true);
+    local.set(name, 30);
+    local.set(entry.data, 30 + name.length);
+    parts.push(local);
+
+    const central = new Uint8Array(46 + name.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02_01_4b_50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, entry.data.length, true);
+    cv.setUint32(24, entry.data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint32(42, offset, true);
+    central.set(name, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+
+  const centralOffset = offset;
+  let centralSize = 0;
+  for (const central of centrals) {
+    parts.push(central);
+    centralSize += central.length;
+  }
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06_05_4b_50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, centralOffset, true);
+  parts.push(eocd);
+
+  const out = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
+  let pos = 0;
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out;
+}
+
+function pngChunkData(png: Uint8Array, type: string): Uint8Array {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  let pos = 8;
+  while (pos + 12 <= png.length) {
+    const length = view.getUint32(pos, false);
+    const chunkType = String.fromCodePoint(...png.subarray(pos + 4, pos + 8));
+    const storedCrc = view.getUint32(pos + 8 + length, false);
+    expect(crc32(png.subarray(pos + 4, pos + 8 + length))).toBe(storedCrc);
+    if (chunkType === type) {
+      return png.subarray(pos + 8, pos + 8 + length);
+    }
+    pos += 12 + length;
+  }
+  throw new Error(`PNG chunk ${type} not found`);
+}
 
 describe("passlet/inspect and passlet/testing", () => {
   it("inspectPkpass verifies a real signed pass including UID/OU cert match and PNG dimensions", async () => {
@@ -115,10 +199,95 @@ describe("passlet/inspect and passlet/testing", () => {
     expect(expiredReport.issues.map((i) => i.code)).toContain(
       "MISSING_RETINA_ICON"
     );
+    // Expiry is reported separately; the cryptographic chain still verifies.
+    expect(expiredReport.signature).toMatchObject({
+      chainValid: true,
+      signer: { expired: true },
+    });
 
     const badZip = inspectPkpass(new TextEncoder().encode("not a zip"));
     expect(badZip.ok).toBe(false);
     expect(badZip.issues[0]?.code).toBe("INVALID_ZIP");
+  });
+
+  it("inspectPkpass detects tampered pass files, tampered manifests, and duplicate ZIP entries", async () => {
+    const apple = createTestAppleCredentials();
+    const wallet = new Wallet({ apple });
+    const { apple: bytes } = await wallet
+      .generic({ id: "tamper", name: "Tamper", apple: { icon: TEST_PNG } })
+      .create({ serialNumber: "tamper-1" });
+    const original = bytes as Uint8Array;
+
+    const tamperedPassZip = await JSZip.loadAsync(original);
+    const passFile = tamperedPassZip.file("pass.json");
+    if (!passFile) {
+      throw new Error("pass.json missing");
+    }
+    const passJson: Record<string, unknown> = JSON.parse(
+      await passFile.async("string")
+    );
+    passJson.serialNumber = "tampered";
+    tamperedPassZip.file("pass.json", JSON.stringify(passJson));
+    const tamperedPass = await tamperedPassZip.generateAsync({
+      type: "uint8array",
+    });
+    const passReport = inspectPkpass(tamperedPass);
+    expect(passReport.ok).toBe(false);
+    expect(passReport.issues.map((i) => i.code)).toContain(
+      "MANIFEST_HASH_MISMATCH"
+    );
+
+    const tamperedManifestZip = await JSZip.loadAsync(original);
+    const manifestFile = tamperedManifestZip.file("manifest.json");
+    if (!manifestFile) {
+      throw new Error("manifest.json missing");
+    }
+    const manifestText = await manifestFile.async("string");
+    tamperedManifestZip.file("manifest.json", `${manifestText} `);
+    const tamperedManifest = await tamperedManifestZip.generateAsync({
+      type: "uint8array",
+    });
+    const manifestReport = inspectPkpass(tamperedManifest);
+    expect(manifestReport.ok).toBe(false);
+    expect(manifestReport.issues.map((i) => i.code)).toContain(
+      "INVALID_SIGNATURE"
+    );
+
+    const duplicateZip = buildStoredZip([
+      { name: "dup.txt", data: new TextEncoder().encode("first") },
+      { name: "dup.txt", data: new TextEncoder().encode("second") },
+    ]);
+    const duplicateReport = inspectPkpass(duplicateZip);
+    expect(duplicateReport.ok).toBe(false);
+    expect(duplicateReport.issues.map((i) => i.code)).toContain(
+      "DUPLICATE_ZIP_ENTRY"
+    );
+    expect(duplicateReport.files).toHaveLength(1);
+  });
+
+  it("inspectPkpass pins trustedRoot and reports UNTRUSTED_ROOT on mismatch", async () => {
+    const apple = createTestAppleCredentials();
+    const other = createTestAppleCredentials();
+    const wallet = new Wallet({ apple });
+    const { apple: bytes } = await wallet
+      .generic({
+        id: "root",
+        name: "Root",
+        apple: { icon: { base: TEST_PNG, retina: TEST_PNG } },
+      })
+      .create({ serialNumber: "root-1" });
+
+    const trusted = inspectPkpass(bytes as Uint8Array, {
+      trustedRoot: new X509Certificate(apple.wwdr),
+    });
+    expect(trusted.ok).toBe(true);
+    expect(trusted.issues).toEqual([]);
+
+    const untrusted = inspectPkpass(bytes as Uint8Array, {
+      trustedRoot: other.wwdr,
+    });
+    expect(untrusted.ok).toBe(false);
+    expect(untrusted.issues.map((i) => i.code)).toContain("UNTRUSTED_ROOT");
   });
 
   it("new Wallet rejects Apple credentials whose passTypeIdentifier or teamId disagrees with signerCert UID/OU", () => {
@@ -177,6 +346,39 @@ describe("passlet/inspect and passlet/testing", () => {
     const bad = inspectGoogleJwt("not-a-jwt");
     expect(bad.ok).toBe(false);
     expect(bad.issues[0]?.code).toBe("INVALID_JWT_FORMAT");
+  });
+
+  it("inspectGoogleJwt requires JSON objects and strict base64url segments", () => {
+    const nonObjects = inspectGoogleJwt("W10.MTIz.sig");
+    expect(nonObjects.ok).toBe(false);
+    expect(nonObjects.header).toBeNull();
+    expect(nonObjects.payload).toBeNull();
+    const codes = nonObjects.issues.map((i) => i.code);
+    expect(codes).toContain("INVALID_JWT_HEADER");
+    expect(codes).toContain("INVALID_JWT_PAYLOAD");
+
+    const badBase64 = inspectGoogleJwt("a+b.c/d.sig");
+    expect(badBase64.ok).toBe(false);
+    expect(badBase64.issues.map((i) => i.code)).toContain("INVALID_JWT_FORMAT");
+  });
+
+  it("TEST_PNG is a structurally valid 1×1 PNG with inflatable IDAT", () => {
+    expect([...TEST_PNG.subarray(0, 8)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const ihdr = pngChunkData(TEST_PNG, "IHDR");
+    const ihdrView = new DataView(
+      ihdr.buffer,
+      ihdr.byteOffset,
+      ihdr.byteLength
+    );
+    expect(ihdrView.getUint32(0, false)).toBe(1);
+    expect(ihdrView.getUint32(4, false)).toBe(1);
+    pngChunkData(TEST_PNG, "IEND");
+    const idat = pngChunkData(TEST_PNG, "IDAT");
+    expect(Buffer.from(inflateSync(idat))).toEqual(
+      Buffer.from([0x00, 0xff, 0xff, 0xff])
+    );
   });
 
   it("validateTemplateInput validates templates and content without credentials", () => {
